@@ -48,9 +48,14 @@ export const color = {
   ink: '#1C2126',
   inkSoft: '#5A5F63',
   suitRed: '#C23B26',
-  // Four-colour deck (Dernière carte): clubs green, diamonds blue.
+  // Four-colour deck (Dernière carte): clubs green, diamonds blue, spades yellow.
   suitGreen: '#17803F',
   suitBlue: '#1D62B4',
+  // Yellow can't be both bright and readable on ivory: bright for dots, discs and
+  // backgrounds; a deep gold ink (4.5:1 on ivory) for the numbers and symbols.
+  suitYellow: '#F4BE00',
+  suitYellowInk: '#8A6A00',
+  suitYellowTint: '#FBE7A1',
   // Number cards (L'Escalier): a touch of colour per band of values.
   stepLow: '#1D6FA3',
   stepMid: '#1F8556',

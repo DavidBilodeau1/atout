@@ -144,7 +144,7 @@ spéciales ne portent que leur symbole. (Sous le capot ce sont As–10, Valets, 
 
 2 à 8 joueurs, 7 cartes chacun. Un paquet de 54 cartes jusqu'à 4 joueurs, deux paquets (108) à partir de 5.
 Les sortes sont affichées comme des **couleurs**, sans leurs symboles : rouge (cœurs), bleu (carreaux),
-vert (trèfles), noir (piques). Les cartes 2–10 montrent leur chiffre ; les cartes spéciales, leur symbole.
+vert (trèfles), jaune (piques). Les cartes 2–10 montrent leur chiffre ; les cartes spéciales, leur symbole.
 
 - À son tour, on joue une carte de la **même couleur** ou du **même chiffre ou symbole** que le dessus de la défausse.
   Sinon (ou si on préfère), on **pioche** une carte ; si elle se joue, on peut la poser tout de suite.

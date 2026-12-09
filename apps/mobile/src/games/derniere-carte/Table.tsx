@@ -42,7 +42,7 @@ import type { Timer } from '@/room/store';
 import { usePrefs } from '@/state/prefs';
 import { usePalette } from '@/theme/surface';
 import { color, space } from '@/theme/tokens';
-import { DC_INK, dcEmblem } from './emblems';
+import { DC_FILL, dcEmblem } from './emblems';
 
 type DcView = dc.DcView;
 type Player = dc.DcPlayerView;
@@ -324,7 +324,7 @@ export function DcTable({ store, state, onLeave }: TableProps) {
 function SuitBadge({ suit, size }: { suit: SuitName; size: number }) {
   return (
     <View style={[styles.suitBadge, { width: size, height: size, borderRadius: size / 2 }]}>
-      <View style={{ width: size * 0.66, height: size * 0.66, borderRadius: size, backgroundColor: DC_INK[suit] }} />
+      <View style={{ width: size * 0.66, height: size * 0.66, borderRadius: size, backgroundColor: DC_FILL[suit] }} />
     </View>
   );
 }

@@ -29,13 +29,15 @@ export interface Emblem {
   tone: Tone;
   /** Ink instead of the tone's (e.g. the colour of the card's suit). */
   ink?: string;
+  /** Disc behind an `ink` emblem, opaque; default: the ink, faint. */
+  tint?: string;
   /** A disc in these four colours instead of a tinted one (a card that changes the suit). */
   quad?: readonly string[];
 }
 
 /** Text colour and disc tint of an emblem. */
 function emblemColors(e: Emblem) {
-  if (e.ink) return { fg: e.ink, bg: `${e.ink}22` };
+  if (e.ink) return { fg: e.ink, bg: e.tint ?? `${e.ink}22` };
   if (e.quad) return { fg: color.ink, bg: 'transparent' };
   return TONES[e.tone];
 }
@@ -299,7 +301,7 @@ function NumberArt({ nf, w, h }: { nf: NumberFace; w: number; h: number }) {
       <View
         style={[
           styles.numberBand,
-          { width: w * 0.58, height: h * 0.52, borderRadius: w * 0.29, backgroundColor: `${nf.color}1C`, borderColor: `${nf.color}55` },
+          { width: w * 0.58, height: h * 0.52, borderRadius: w * 0.29, backgroundColor: nf.tint ?? `${nf.color}1C`, borderColor: `${nf.color}55` },
         ]}
       >
         <Text style={[styles.rank, { fontSize: w * (long ? 0.4 : 0.5), color: nf.color, letterSpacing: long ? -w * 0.025 : 0 }]}>{nf.label}</Text>

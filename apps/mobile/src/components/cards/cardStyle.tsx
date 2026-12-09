@@ -5,6 +5,8 @@ import type { Card, Suit } from '@atout/engine';
 export interface NumberFace {
   label: string;
   color: string;
+  /** Background of the number, opaque; default: `color`, faint. */
+  tint?: string;
 }
 
 /**
