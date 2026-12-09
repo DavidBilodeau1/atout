@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+web-build/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
+apps/mobile/ios/
+apps/mobile/android/
+coverage/

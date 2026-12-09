@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-12-08",
+    "macrostructure": "App shell (multi-screen redesign, design.md-managed)",
+    "theme": "custom",
+    "theme_axes": "light / rounded-grotesk + Fraunces wordmark / chromatic-multi (gold · sky · mint · coral)",
+    "vibe": "Salon de jour: cream paper, game-card colours, tactile lips",
+    "enrichment": "card fan cropped by the right edge (live PlayingCard components)",
+    "brief": "Atout · redesign of the menus, then the game table by day with a dark option"
+  }
+]
