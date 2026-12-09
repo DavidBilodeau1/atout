@@ -95,8 +95,12 @@ npx wrangler deploy
 ### App
 
 L'app lit l'adresse du serveur dans `EXPO_PUBLIC_SERVER_URL` au moment de la construction :
-les builds de production la prennent dans `apps/mobile/.env.production` ; en développement,
-l'app utilise le serveur local.
+les builds de production la prennent dans `apps/mobile/.env.production` (non versionné) ; en développement,
+l'app utilise le serveur local. Pour un nouveau clone :
+
+```bash
+echo "EXPO_PUBLIC_SERVER_URL=https://atout-server.atout-server.workers.dev" > apps/mobile/.env.production
+```
 
 Installer une version Release sur un iPhone en mode développeur (branché ou sur le même Wi-Fi) :
 

@@ -9,3 +9,4 @@ web-build/
 apps/mobile/ios/
 apps/mobile/android/
 coverage/
+.env.production
