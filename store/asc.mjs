@@ -3,17 +3,20 @@
  * Fills Atout's App Store Connect listing from store/listing.json and the
  * screenshots in store/screenshots, through the App Store Connect API.
  *
- *   node store/asc.mjs check   # read only
- *   node store/asc.mjs fill    # writes the listing
+ *   node store/asc.mjs check        # read only
+ *   node store/asc.mjs fill         # writes the listing
+ *   node store/asc.mjs beta [build] # external TestFlight: test info, group, Beta App Review
  *
- * Nothing about the key lives in the repo: ASC_KEY_ID and ASC_ISSUER_ID come from the
- * environment or from ~/.appstoreconnect/atout.env, and the private key from
- * ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8. Without ASC_ISSUER_ID, the key is
- * used as an individual key.
- * Running `fill` again is safe: it updates what exists and replaces the screenshots.
+ * Nothing private lives in the repo (it is public): ASC_KEY_ID, ASC_ISSUER_ID and the
+ * review contact (ASC_CONTACT_FIRST, _LAST, _PHONE, _EMAIL, never published by Apple)
+ * come from the environment or from ~/.appstoreconnect/atout.env, and the private key
+ * from ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8. Without ASC_ISSUER_ID, the
+ * key is used as an individual key.
+ * Running `fill` or `beta` again is safe: they update what exists (`fill` replaces the
+ * screenshots) and never submit twice.
  *
  * Not in the API, so done by hand in App Store Connect: App Privacy ("Data Not
- * Collected"), the EU trader status, and the review contact (name, phone, email).
+ * Collected") and the EU trader status.
  */
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -28,9 +31,28 @@ const API = 'https://api.appstoreconnect.apple.com';
 // ───────────────────────────── auth ─────────────────────────────
 
 const envFile = join(homedir(), '.appstoreconnect/atout.env');
-const saved = existsSync(envFile) ? Object.fromEntries(readFileSync(envFile, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => l.split('=').map((x) => x.trim()))) : {};
-const keyId = process.env.ASC_KEY_ID ?? saved.ASC_KEY_ID;
-const issuer = process.env.ASC_ISSUER_ID ?? saved.ASC_ISSUER_ID;
+/** KEY="value" lines (the shell can source the same file). */
+const saved = existsSync(envFile)
+  ? Object.fromEntries(
+      readFileSync(envFile, 'utf8')
+        .split('\n')
+        .filter((l) => l.includes('='))
+        .map((l) => {
+          const at = l.indexOf('=');
+          return [l.slice(0, at).trim(), l.slice(at + 1).trim().replace(/^"(.*)"$/, '$1')];
+        }),
+    )
+  : {};
+const env = (name) => process.env[name] ?? saved[name];
+/** Where App Review can reach the developer; Apple requires it and never publishes it. */
+function contact() {
+  const c = { contactFirstName: env('ASC_CONTACT_FIRST'), contactLastName: env('ASC_CONTACT_LAST'), contactPhone: env('ASC_CONTACT_PHONE'), contactEmail: env('ASC_CONTACT_EMAIL') };
+  const missing = Object.entries(c).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length) throw new Error(`Review contact missing (${missing.join(', ')}): set ASC_CONTACT_FIRST, _LAST, _PHONE and _EMAIL in ${envFile}`);
+  return c;
+}
+const keyId = env('ASC_KEY_ID');
+const issuer = env('ASC_ISSUER_ID');
 if (!keyId) throw new Error(`Set ASC_KEY_ID (or put it in ${envFile})`);
 const privateKey = createPrivateKey(readFileSync(join(homedir(), '.appstoreconnect/private_keys', `AuthKey_${keyId}.p8`)));
 
@@ -221,9 +243,9 @@ async function fill() {
     await screenshots(loc.id, join(here, t.screenshots), locale);
   }
 
-  // Review notes (the contact is filled by hand).
+  // Review notes and contact.
   const detail = await get(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => null);
-  const reviewAttrs = { notes: listing.reviewNotes, demoAccountRequired: false };
+  const reviewAttrs = { ...contact(), notes: listing.reviewNotes, demoAccountRequired: false };
   if (detail?.data) await patch(`/v1/appStoreReviewDetails/${detail.data.id}`, { data: { type: 'appStoreReviewDetails', id: detail.data.id, attributes: reviewAttrs } });
   else await post('/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: reviewAttrs, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: version.id } } } } });
   log('Review notes');
@@ -289,6 +311,12 @@ async function price(app) {
 
 /** Every country and region except the excluded ones (a game needs a state licence in mainland China). */
 async function availability(app) {
+  // Set once: after that, App Store Connect changes countries one by one (done by hand if ever needed).
+  const existing = await get(`/v1/apps/${app.id}/appAvailabilityV2`).catch(() => null);
+  if (existing?.data) {
+    log('Availability: already set');
+    return;
+  }
   const territories = await all('/v1/territories?limit=200');
   const excluded = new Set(listing.excludedTerritories);
   const included = territories.map((t, k) => ({
@@ -311,7 +339,72 @@ async function availability(app) {
   log('Availability:', territories.length - excluded.size, 'of', territories.length, 'territories');
 }
 
+/**
+ * External TestFlight: test information in every language, the review contact,
+ * the "What to test" of the build, an external group with a public link, then
+ * Beta App Review for the build (latest valid one, or the build number given).
+ */
+async function beta(buildNumber) {
+  const app = await findApp();
+  const b = listing.beta;
+
+  // The build: processed, for this version.
+  const builds = await all(`/v1/builds?filter[app]=${app.id}&filter[preReleaseVersion.version]=${listing.version}&sort=-uploadedDate&limit=20`);
+  const build = builds.find((x) => (buildNumber ? x.attributes.version === String(buildNumber) : x.attributes.processingState === 'VALID'));
+  if (!build) throw new Error(`No ${buildNumber ? `build ${buildNumber}` : 'processed build'} of ${listing.version} yet`);
+  if (build.attributes.processingState !== 'VALID') throw new Error(`Build ${build.attributes.version} is still ${build.attributes.processingState}: try again in a few minutes`);
+  log('Build', build.attributes.version, build.attributes.processingState);
+  if (build.attributes.usesNonExemptEncryption == null) {
+    await patch(`/v1/builds/${build.id}`, { data: { type: 'builds', id: build.id, attributes: { usesNonExemptEncryption: false } } });
+    log('Export compliance: no non-exempt encryption');
+  }
+
+  // Test information, per language.
+  const appLocs = await all(`/v1/apps/${app.id}/betaAppLocalizations`);
+  const buildLocs = await all(`/v1/builds/${build.id}/betaBuildLocalizations`);
+  for (const [locale, lang] of Object.entries(listing.locales)) {
+    const t = b.texts[lang];
+    const attributes = { description: t.description, feedbackEmail: b.feedbackEmail, marketingUrl: listing.texts[lang].marketingUrl, privacyPolicyUrl: listing.texts[lang].privacyPolicyUrl };
+    const found = appLocs.find((l) => l.attributes.locale === locale);
+    if (found) await patch(`/v1/betaAppLocalizations/${found.id}`, { data: { type: 'betaAppLocalizations', id: found.id, attributes } });
+    else await post('/v1/betaAppLocalizations', { data: { type: 'betaAppLocalizations', attributes: { locale, ...attributes }, relationships: { app: { data: { type: 'apps', id: app.id } } } } });
+    const bl = buildLocs.find((l) => l.attributes.locale === locale);
+    if (bl) await patch(`/v1/betaBuildLocalizations/${bl.id}`, { data: { type: 'betaBuildLocalizations', id: bl.id, attributes: { whatsNew: t.whatToTest } } });
+    else await post('/v1/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale, whatsNew: t.whatToTest }, relationships: { build: { data: { type: 'builds', id: build.id } } } } });
+    log('Test information', locale);
+  }
+
+  // Beta App Review contact and notes.
+  const detail = await get(`/v1/apps/${app.id}/betaAppReviewDetail`);
+  await patch(`/v1/betaAppReviewDetails/${detail.data.id}`, {
+    data: { type: 'betaAppReviewDetails', id: detail.data.id, attributes: { ...contact(), demoAccountRequired: false, notes: listing.reviewNotes } },
+  });
+  log('Beta review contact and notes');
+
+  // External group, with a public link once the build is approved.
+  const groups = await all(`/v1/apps/${app.id}/betaGroups`);
+  let group = groups.find((g) => g.attributes.name === b.group && !g.attributes.isInternalGroup);
+  if (!group) {
+    const make = (attributes) => post('/v1/betaGroups', { data: { type: 'betaGroups', attributes: { name: b.group, ...attributes }, relationships: { app: { data: { type: 'apps', id: app.id } } } } });
+    group = (await make({ publicLinkEnabled: true, feedbackEnabled: true }).catch(() => make({}))).data;
+    log('External group created:', b.group);
+  }
+  await post(`/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
+  log('Build', build.attributes.version, 'added to', b.group);
+
+  // Beta App Review, once.
+  const current = await get(`/v1/builds/${build.id}/betaAppReviewSubmission`).catch(() => null);
+  if (current?.data) log('Already submitted:', current.data.attributes.betaReviewState);
+  else {
+    const sub = await post('/v1/betaAppReviewSubmissions', { data: { type: 'betaAppReviewSubmissions', relationships: { build: { data: { type: 'builds', id: build.id } } } } });
+    log('Submitted for Beta App Review:', sub.data.attributes.betaReviewState);
+  }
+  const g = (await get(`/v1/betaGroups/${group.id}`)).data.attributes;
+  log('Public link', g.publicLinkEnabled ? (g.publicLink ?? '(appears once the build is approved)') : 'off: turn it on in TestFlight once the build is approved');
+}
+
 const cmd = process.argv[2];
 if (cmd === 'check') await check();
 else if (cmd === 'fill') await fill();
-else console.log('Usage: node store/asc.mjs check|fill');
+else if (cmd === 'beta') await beta(process.argv[3]);
+else console.log('Usage: node store/asc.mjs check|fill|beta [build]');

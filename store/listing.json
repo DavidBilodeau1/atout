@@ -2,8 +2,14 @@
   "bundleId": "app.atout.cards",
   "version": "1.0.0",
   "copyright": "2026 David Bilodeau",
-  "categories": { "primary": "GAMES", "sub1": "GAMES_CARD", "sub2": "GAMES_FAMILY" },
-  "excludedTerritories": ["CHN"],
+  "categories": {
+    "primary": "GAMES",
+    "sub1": "GAMES_CARD",
+    "sub2": "GAMES_FAMILY"
+  },
+  "excludedTerritories": [
+    "CHN"
+  ],
   "screenshotDisplayType": "APP_IPHONE_67",
   "locales": {
     "fr-CA": "fr",
@@ -36,5 +42,19 @@
       "description": "Six card games in one app, to play alone against bots or online with your friends. No account, no ads, and nothing is collected.\n\nThe games\n\n• Double or Nothing: flip cards and rack up points… but one duplicate and you lose it all. How far will you push your luck?\n• Last Card: empty your hand before everyone else. Watch out for +2s, +4s and colour changes!\n• The Open Road: a thousand kilometres to the finish. Keep your car rolling and throw a spanner in everyone else’s works: flat tires, empty tanks, red lights… Alone or in teams.\n• Mission Rummy: everyone gets a secret mission, sets, runs… Complete yours before the others. 2s and jokers stand for any card.\n• Staircase: climb the steps from 1 to 12 and be the first to empty your stock.\n• Steal the Pile: pick up cards from the middle… or steal everyone else’s pile!\n\nWith friends, in a moment\n\n• Create a table and share its code: your friends join in seconds.\n• Want to play right now? “Online” seats you at a public table of the game you pick, or “Quick game” at the first open table, whatever the game. After 30 seconds, empty seats fill with bots.\n• On your own? Play against easy, medium or hard bots, even offline.\n• 2 to 8 players, depending on the game.\n\nPolished down to the last card\n\n• Carefully drawn cards, animations, sounds and haptics.\n• Every game explains its rules, and The Open Road tells you what each card does with a single tap.\n• A light table, or a dark one for evening games.\n• In English and French.\n\nRespectful of your privacy\n\nAtout is free, with no ads and no account. Your nickname stays on your phone, and strangers never see what you type: in public games, everyone plays under an animal name. No analytics, no trackers."
     }
   },
-  "reviewNotes": "Atout is a collection of six card games with original names and artwork, based on classic card-game mechanics. There is no account, no sign-in, no in-app purchase and no advertising.\n\nHow to test:\n1. Launch the app and enter any nickname (it stays on the device).\n2. \"Play solo\": pick a game, then \"Start the game\" to play against bots.\n3. Online play can be tested by one person:\n   - \"Online\": pick a game, or \"Quick game\" at the top for the first open table of any game; you are seated at a public table. After 30 seconds, empty seats fill with bots and the game starts.\n   - \"Create\": opens a private table with a code that friends enter with \"Join\". You can add bots and start right away.\n4. Each game's rules: the \"Rules\" link on its card in the game picker.\n\nOnline games go through our WebSocket game server (Cloudflare). It keeps a table only while it exists and stores nothing afterwards. Strangers never see player-typed text: in public games, players appear under generated animal names, and the only messages are a few preset emojis."
+  "reviewNotes": "Atout is a collection of six card games with original names and artwork, based on classic card-game mechanics. There is no account, no sign-in, no in-app purchase and no advertising.\n\nHow to test:\n1. Launch the app and enter any nickname (it stays on the device).\n2. \"Play solo\": pick a game, then \"Start the game\" to play against bots.\n3. Online play can be tested by one person:\n   - \"Online\": pick a game, or \"Quick game\" at the top for the first open table of any game; you are seated at a public table. After 30 seconds, empty seats fill with bots and the game starts.\n   - \"Create\": opens a private table with a code that friends enter with \"Join\". You can add bots and start right away.\n4. Each game's rules: the \"Rules\" link on its card in the game picker.\n\nOnline games go through our WebSocket game server (Cloudflare). It keeps a table only while it exists and stores nothing afterwards. Strangers never see player-typed text: in public games, players appear under generated animal names, and the only messages are a few preset emojis.",
+  "beta": {
+    "group": "Amis",
+    "feedbackEmail": "atout@thegrimoireapp.com",
+    "texts": {
+      "fr": {
+        "description": "Atout, c’est six jeux de cartes dans une seule app : Quitte ou Double, Dernière carte, La Grande Route, Rami Mission, L’Escalier et Paquet voleur. On joue seul contre des robots ou en ligne avec ses amis, sans compte et sans pub.",
+        "whatToTest": "Merci de tester Atout ! À essayer :\n• Une partie solo de quelques jeux (« Jouer solo »).\n• « En ligne », puis « Partie rapide » : tu rejoins la première table ouverte, ou des robots complètent la table après 30 secondes.\n• Une table privée avec un ami : « Créer », puis il entre le code avec « Rejoindre ».\nDis-nous ce qui est flou, ce qui bloque ou ce qui plante (capture d’écran dans TestFlight, ou par courriel)."
+      },
+      "en": {
+        "description": "Atout is six card games in one app: Double or Nothing, Last Card, The Open Road, Mission Rummy, Staircase and Steal the Pile. Play alone against bots or online with friends, with no account and no ads.",
+        "whatToTest": "Thanks for testing Atout! Please try:\n• A solo game of a few games (“Play solo”).\n• “Online”, then “Quick game”: you join the first open table, or bots fill it after 30 seconds.\n• A private table with a friend: “Create”, then they enter the code with “Join”.\nTell us what is unclear, what gets stuck or what crashes (screenshot in TestFlight, or by email)."
+      }
+    }
+  }
 }

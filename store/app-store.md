@@ -11,17 +11,19 @@ la langue principale (le français) aux anglophones.
 
 **Remplissage automatique** : `store/asc.mjs` envoie tout ce qui suit (textes des 5 langues,
 captures, catégorie, âge, prix, pays, notes pour la revue) depuis `store/listing.json`, par
-l'API d'App Store Connect. La clé reste hors du dépôt : le fichier `.p8` dans
-`~/.appstoreconnect/private_keys`, et ses identifiants (`ASC_KEY_ID`, `ASC_ISSUER_ID`) dans
-`~/.appstoreconnect/atout.env`.
+l'API d'App Store Connect. Rien de privé n'est dans le dépôt (il est public) : le fichier
+`.p8` est dans `~/.appstoreconnect/private_keys`, et ses identifiants (`ASC_KEY_ID`,
+`ASC_ISSUER_ID`) ainsi que le contact pour la revue (`ASC_CONTACT_FIRST`, `_LAST`, `_PHONE`,
+`_EMAIL`, jamais publié par Apple) sont dans `~/.appstoreconnect/atout.env`.
 
 ```bash
 node store/asc.mjs check   # lecture seule
 node store/asc.mjs fill    # écrit la fiche ; peut être relancé (remplace les captures)
+node store/asc.mjs beta    # TestFlight externe : infos de test, groupe « Amis », revue bêta
 ```
 
-Fait le 10 décembre 2026. L'API ne couvre pas la confidentialité de l'app, le contact pour
-la revue ni le statut de commerçant dans l'UE : ceux-là se font à la main.
+Fait le 10 décembre 2026. L'API ne couvre pas la confidentialité de l'app ni le statut de
+commerçant dans l'UE : ceux-là se font à la main.
 
 ---
 
@@ -197,17 +199,17 @@ Online games go through our WebSocket game server (Cloudflare). It keeps a table
 
 ## Ce qui reste à faire avant d'envoyer en revue
 
-Déjà fait le 10 décembre 2026 : le site est en ligne, et la fiche est remplie par
-`store/asc.mjs` (l'app a été créée sous le nom « Atout: Jeux de cartes », équipe XU5C3PMXMP).
+Déjà fait le 10 décembre 2026 : le site est en ligne, la fiche est remplie par
+`store/asc.mjs` (l'app a été créée sous le nom « Atout: Jeux de cartes », équipe XU5C3PMXMP),
+le contact pour la revue est entré, atout@thegrimoireapp.com fait suivre les courriels (Email
+Routing de Cloudflare, gratuit), et le build 2 est en revue bêta pour le groupe externe
+« Amis » (lien public : https://testflight.apple.com/join/9fuWVhjs, actif après l'approbation).
 
 1. **À la main dans App Store Connect** : la confidentialité de l'app (« Aucune donnée
-   collectée »), le contact pour la revue (nom, téléphone, courriel) et le statut de
-   commerçant dans l'UE (non-commerçant pour la 1.0).
-2. **Courriel de soutien** : activer *Email Routing* sur thegrimoireapp.com dans Cloudflare
-   et créer l'adresse `atout@thegrimoireapp.com`, qui transfère à ta boîte. Les pages de
-   soutien et de confidentialité l'affichent.
-3. **Serveur** : redéployer `apps/server`, pour les 6 jeux en ligne.
-4. **Build** : archiver et téléverser le build 1 de la version 1.0.0, signé avec l'équipe
-   XU5C3PMXMP.
-5. **TestFlight** : l'essayer sur ton iPhone (en mode avion aussi : la description promet
+   collectée ») et le statut de commerçant dans l'UE (non-commerçant pour la 1.0).
+2. **Build** : archiver puis téléverser avec `xcodebuild -exportArchive` (méthode
+   app-store-connect, équipe XU5C3PMXMP) **avec le compte Apple connecté dans Xcode** : la clé
+   d'API n'a pas le droit de signer dans le nuage. Ne jamais effacer `ios/build` (il contient
+   le code généré par l'installation des pods) : mettre l'archive ailleurs.
+3. **TestFlight** : l'essayer sur ton iPhone (en mode avion aussi : la description promet
    le solo sans réseau), puis l'associer à la version 1.0.0 et *Soumettre pour la revue*.
