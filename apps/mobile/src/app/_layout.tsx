@@ -82,6 +82,7 @@ function App() {
               }}
             >
               <Stack.Screen name="index" options={{ presentation: 'card' }} />
+              <Stack.Screen name="games" options={{ presentation: 'card', animation: 'slide_from_right' }} />
               <Stack.Screen name="room/[code]" options={room} />
               <Stack.Screen name="solo" options={room} />
               <Stack.Screen name="join" options={modal} />

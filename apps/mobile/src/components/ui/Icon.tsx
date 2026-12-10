@@ -101,6 +101,25 @@ const ICONS = {
   suitChange: <Path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.7h-3.7M12 8.8l2.6 3.2-2.6 3.2-2.6-3.2z" />,
   wild: <Path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1L2.5 12l7.1-2.4z" />,
   steal: <Path d="M4 13h10M10.5 9.5L14 13l-3.5 3.5M17 5.5h3v15h-3" />,
+  // La Grande Route and Rami Mission.
+  car: (
+    <>
+      <Path d="M3.5 16.5v-3.2l1.8-4.6A2 2 0 0 1 7.2 7.5h9.6a2 2 0 0 1 1.9 1.2l1.8 4.6v3.2zM3.5 13.3h17" />
+      <Circle cx={7.5} cy={16.8} r={1.9} />
+      <Circle cx={16.5} cy={16.8} r={1.9} />
+    </>
+  ),
+  wrench: <Path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2zM15.5 3.6a4 4 0 0 0-1 2.9l3 3a4 4 0 0 0 2.9-1l-2-2z" />,
+  hazard: <Path d="M12 3.5l9 16H3zM12 10v4.5M12 17.2v.1" />,
+  flag: <Path d="M5 21V4M5 4.5c4-2 7 2 11 0v8.5c-4 2-7-2-11 0" />,
+  target: (
+    <>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Circle cx={12} cy={12} r={4.5} />
+      <Circle cx={12} cy={12} r={0.8} />
+    </>
+  ),
+  layers: <Path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" />,
 } as const;
 
 export type IconName = keyof typeof ICONS;

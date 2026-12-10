@@ -22,10 +22,12 @@ export function Hand<C extends Card>({
   maxWidth,
   previous,
   playable,
+  lift,
   picked,
   emblem,
   glow,
   exitTo,
+  source,
   onPress,
 }: {
   cards: C[];
@@ -35,14 +37,20 @@ export function Hand<C extends Card>({
   previous: Set<string> | null;
   /** When given, cards it rejects are dimmed and can't be tapped. */
   playable?: (card: C) => boolean;
-  picked?: string | null;
+  /** Cards to raise a little without dimming the others (every card stays tappable). */
+  lift?: (card: C) => boolean;
+  /** The card picked (raised high), or several of them. */
+  picked?: string | null | ReadonlySet<string>;
   emblem?: (card: C) => Emblem | null;
   glow?: (card: C) => Tone | null;
-  exitTo?: Point | null;
+  /** Where a card flies when it leaves the hand: one place, or one per card. */
+  exitTo?: Point | null | ((card: C) => Point | null);
+  /** Where new cards come from, when not the deck (a card taken from the discard pile). */
+  source?: Point | null;
   onPress?: (card: C) => void;
 }) {
   const place = usePlace();
-  const deck = place('deck');
+  const deck = source ?? place('deck');
   const n = cards.length;
   const h = width * CARD_RATIO;
   const step = n > 1 ? Math.min(width * 1.08, (maxWidth - width) / (n - 1)) : 0;
@@ -51,13 +59,15 @@ export function Hand<C extends Card>({
       {cards.map((card, i) => {
         const fresh = previous !== null && !previous.has(card.id);
         const can = playable ? playable(card) : true;
-        const up = picked === card.id ? PICKED : playable && can ? LIFT : 0;
+        const isPicked = typeof picked === 'string' ? picked === card.id : !!picked?.has(card.id);
+        const up = isPicked ? PICKED : (playable && can) || lift?.(card) ? LIFT : 0;
+        const exit = typeof exitTo === 'function' ? exitTo(card) : exitTo;
         return (
-          <Arrive key={card.id} from={fresh ? deck : null} exitTo={exitTo} style={{ marginLeft: i ? step - width : 0, zIndex: i }}>
+          <Arrive key={card.id} from={fresh ? deck : null} exitTo={exit} style={{ marginLeft: i ? step - width : 0, zIndex: i }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={label(card)}
-              accessibilityState={{ disabled: !onPress || !can, selected: picked === card.id }}
+              accessibilityState={{ disabled: !onPress || !can, selected: isPicked }}
               disabled={!onPress || !can}
               onPress={() => {
                 haptic.tap();

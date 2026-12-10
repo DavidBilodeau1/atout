@@ -35,6 +35,7 @@ export function ChoiceSheet<K extends string | number>({
   head,
   choices,
   onPick,
+  onDismiss,
 }: {
   visible: boolean;
   title: string;
@@ -44,10 +45,12 @@ export function ChoiceSheet<K extends string | number>({
   head?: ReactNode;
   choices: Choice<K>[];
   onPick: (key: K) => void;
+  /** When given, the sheet can be dismissed without choosing. */
+  onDismiss?: () => void;
 }) {
   const pal = usePalette();
   return (
-    <Sheet visible={visible} tone={accent === 'sky' ? 'frost' : accent}>
+    <Sheet visible={visible} tone={accent === 'sky' ? 'frost' : accent} onDismiss={onDismiss}>
       <View style={styles.choiceHead}>
         {head}
         <View style={{ flex: 1, gap: space.xs }}>
@@ -89,7 +92,8 @@ export function ChoiceSheet<K extends string | number>({
 
 // ───────────────────────────── end of round ─────────────────────────────
 
-function Progress({ value, delay }: { value: number; delay: number }) {
+/** A bar filling up to `value` (0–1). */
+export function Progress({ value, delay }: { value: number; delay: number }) {
   const pal = usePalette();
   const w = useSharedValue(0);
   useEffect(() => {
@@ -104,7 +108,7 @@ function Progress({ value, delay }: { value: number; delay: number }) {
 }
 
 /** Seconds left on the "continue" timer, capped at what was announced. */
-function useSecondsLeft(timer: Timer | null, stopped: boolean) {
+export function useSecondsLeft(timer: Timer | null, stopped: boolean) {
   const [left, setLeft] = useState<{ endsAt: number; seconds: number } | null>(null);
   useEffect(() => {
     if (!timer || stopped) return;

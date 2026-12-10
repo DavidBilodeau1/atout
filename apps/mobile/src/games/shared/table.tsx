@@ -614,6 +614,8 @@ export const CONTROLS_HEIGHT = 58;
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    // Confetti and flying cards may end past the edges: never let them widen the screen.
+    overflow: 'hidden',
   },
   topBar: {
     flexDirection: 'row',

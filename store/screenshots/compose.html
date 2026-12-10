@@ -1,0 +1,100 @@
+<!doctype html>
+<!--
+  Frames one raw app screenshot for the App Store: a headline on the cream paper,
+  the screen below on a raised "token" with its hard lip (see /design.md).
+  Open as compose.html#{"title":"…","img":"raw/fr-home.png","tone":"#FEBF32"} in a
+  440 × 956 viewport at 3× scale: the capture is exactly 1320 × 2868 (iPhone 6.9").
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: 'Bricolage Grotesque';
+        src: url('../../apps/site/public/fonts/BricolageGrotesque_800ExtraBold.ttf');
+        font-weight: 800;
+      }
+      @font-face {
+        font-family: 'Geist';
+        src: url('../../apps/site/public/fonts/Geist_600SemiBold.ttf');
+        font-weight: 600;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 440px;
+        height: 956px;
+        overflow: hidden;
+        background: #faf3e3;
+      }
+      body {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      /* A flat band of the screen's colour behind the phone: no gradient, as on every day surface. */
+      .band {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 214px;
+        bottom: 0;
+        background: var(--tone);
+        border-top: 1.5px solid rgba(12, 37, 46, 0.12);
+      }
+      h1 {
+        position: relative;
+        margin: 44px 26px 0;
+        font-family: 'Bricolage Grotesque', sans-serif;
+        font-weight: 800;
+        font-size: 36px;
+        line-height: 1.08;
+        letter-spacing: -1px;
+        color: #0c252e;
+        text-align: center;
+        text-wrap: balance;
+      }
+      p {
+        position: relative;
+        margin: 12px 36px 0;
+        font-family: 'Geist', sans-serif;
+        font-weight: 600;
+        font-size: 16px;
+        line-height: 1.35;
+        color: #3d545d;
+        text-align: center;
+        text-wrap: balance;
+      }
+      .phone {
+        position: absolute;
+        left: 50%;
+        top: 236px;
+        width: 316px;
+        transform: translateX(-50%);
+        border-radius: 40px;
+        border: 6px solid #0c252e;
+        box-shadow: 0 8px 0 rgba(12, 37, 46, 0.28);
+        overflow: hidden;
+        background: #faf3e3;
+      }
+      .phone img {
+        display: block;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="band"></div>
+    <h1 id="title"></h1>
+    <p id="sub"></p>
+    <div class="phone"><img id="shot" alt="" /></div>
+    <script>
+      const spec = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+      document.getElementById('title').textContent = spec.title;
+      document.getElementById('sub').textContent = spec.sub || '';
+      document.getElementById('shot').src = spec.img;
+      document.body.style.setProperty('--tone', spec.tone || '#FEBF32');
+    </script>
+  </body>
+</html>

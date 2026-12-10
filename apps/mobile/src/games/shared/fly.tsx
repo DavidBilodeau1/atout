@@ -51,6 +51,23 @@ export function flyOut(tx: number, ty: number) {
   };
 }
 
+/** A copy of a card leaves its place for `target` and fades there (a card someone takes from a pile). */
+export function flyTo(tx: number, ty: number) {
+  return (v: EntryAnimationsValues) => {
+    'worklet';
+    const dx = tx - (v.targetGlobalOriginX + v.targetWidth / 2);
+    const dy = ty - (v.targetGlobalOriginY + v.targetHeight / 2);
+    const cfg = { duration: 460, easing: Easing.bezier(0.55, 0, 0.45, 1) };
+    return {
+      initialValues: { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] },
+      animations: {
+        opacity: withDelay(300, withTiming(0, { duration: 160 })),
+        transform: [{ translateX: withTiming(dx, cfg) }, { translateY: withTiming(dy, cfg) }, { scale: withTiming(0.8, cfg) }],
+      },
+    };
+  };
+}
+
 /** Resolves a place name to its point on screen, if known. */
 export function usePlace() {
   const pos = usePositions();

@@ -19,6 +19,11 @@ export interface CardStyle {
   suitInk?: Record<Suit, string>;
   /** Draws a card as a number instead of rank and suit; null keeps the classic face. */
   numberFace?: (card: Card) => NumberFace | null;
+  /**
+   * Draws the whole face of a card the game invented (an illustrated card),
+   * inside the usual ivory frame; null keeps the other styles.
+   */
+  face?: (card: Card, width: number) => ReactNode | null;
 }
 
 const CardStyleContext = createContext<CardStyle>({});

@@ -134,9 +134,36 @@ around its table, rules and home-screen fan):
 - **L'Escalier** has no suits: each card shows its number, 1 to 12, upright in
   both corners and big on a soft band of its colour (1–4 blue `#1D6FA3`, 5–8
   green `#1F8556`, 9–12 coral `#C2412D`). Wild cards show the gold star.
+- **La Grande Route** has its own deck: no corners, no suits. Each card is an
+  illustration (react-native-svg, drawn as data in `grande-route/art.ts`) in a
+  frame of its type's colour, its name underneath: distances **blue**
+  `#1D62B4` (animals, slow to fast: turtle 25, hen 50, cat 75, deer 100, falcon
+  200, the number big in the card's display face), hazards **coral** `#C2412D`,
+  remedies **green** `#1F8556`, safeties **gold** `#8A5E00` on a gold radial
+  glow with a double frame. Small cards (a seat, a pile) keep the picture and
+  the number, and drop the name. Safeties on a road are round gold badges;
+  one laid by a counter-attack turns sideways. Tapping a card in hand opens a
+  tip under it (a chip of its type's colour, its name, what it does, then what
+  to tap next or, in coral, why it won't play). Where it can go pulses: your
+  road in gold, an opponent's seat in coral, the discard pile in white. A
+  safety or a counter-attack shows big in the middle on slowly turning gold
+  rays; an attack shows smaller, coral, with "who → whom".
+- **Rami Mission** keeps the classic deck; 2s carry the gold *Libre* star like
+  the jokers. A mission is written as chips: sky (a set, stacked-cards glyph)
+  and mint (a run, chevron glyph); its full card draws each requirement with
+  dashed outline cards (a run's outlines climb like stairs). A wild card in a
+  laid meld shows the rank it stands for in a small gold pill under it.
 
 The home screen shows a game's emblems as overlapping filled **tokens**. Paquet
 voleur has no special cards: its tokens say *take* (mint) and *steal* (coral).
+
+The home screen itself has four buttons in a 2×2 grid, each in its role
+colour: **En ligne** gold, **Créer** cream (secondary), **Rejoindre** sky,
+**Jouer solo** mint. The fan above them shows one card from three games (the
+Grande Route emergency vehicle stands in the middle). "En ligne", "Créer" and
+"Jouer solo" open the **game picker**: a chip in the mode's colour at the top,
+then one raised cream card per game (name, tokens, tagline, players, a Rules
+link and a chevron); the whole card is the button.
 
 On the felt, hints ring cards in **gold** (a move that takes or builds) or
 **coral** (a steal); mint disappears on the green baize, so it is kept for

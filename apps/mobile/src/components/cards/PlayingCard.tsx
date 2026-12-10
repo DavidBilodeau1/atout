@@ -140,6 +140,7 @@ export const PlayingCard = memo(function PlayingCard({ card, width: w, emblem, g
   const h = w * CARD_RATIO;
   const tiny = w < 44;
   const cs = useCardStyle();
+  const custom = cs.face?.(card, w) ?? null;
   const nf = cs.numberFace?.(card) ?? null;
   const ink = nf ? nf.color : card.kind === 'standard' ? (cs.suitInk?.[card.suit] ?? (isRedSuit(card.suit) ? color.suitRed : color.ink)) : color.ink;
   const glowColor = glow ? (glow === 'gold' ? color.gold : glow === 'frost' ? color.frost : glow === 'coral' ? color.coral : color.mint) : null;
@@ -156,7 +157,8 @@ export const PlayingCard = memo(function PlayingCard({ card, width: w, emblem, g
       ]}
     >
       <View style={[styles.face, { borderRadius: w * 0.1 }]}>
-        {tiny ? <TinyFace card={card} w={w} ink={ink} emblem={emblem} nf={nf} /> : <FullFace card={card} w={w} h={h} ink={ink} emblem={emblem} nf={nf} />}
+        {custom ??
+          (tiny ? <TinyFace card={card} w={w} ink={ink} emblem={emblem} nf={nf} /> : <FullFace card={card} w={w} h={h} ink={ink} emblem={emblem} nf={nf} />)}
       </View>
       {muted && <MutedWash radius={w * 0.1} />}
     </View>

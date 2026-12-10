@@ -60,6 +60,12 @@ export interface GameDefinition<S = any, A = any, E = any, V = any, C = any> {
 
   /** Chooses an action for a bot, or for a human who timed out or dropped. */
   bot(state: S, seat: SeatId, level: BotLevel, random: Random): A;
+  /**
+   * What a human who let their timer run out (or dropped) does, when it isn't
+   * what a bot would play: e.g. letting a short "coup fourré?" window pass.
+   * Null (or no function): the bot plays for them.
+   */
+  timeoutAction?(state: S, seat: SeatId): A | null;
   /** Optional time limit (ms) the game itself imposes on `seat` now, e.g. a round summary. */
   timeLimit?(state: S, seat: SeatId): number | null;
   /** How long clients take to animate this event (ms). Lets the host pace bots. Default 450. */

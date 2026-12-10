@@ -385,3 +385,45 @@ describe('quick match registry', () => {
     expect(new MatchRegistry(JSON.parse(JSON.stringify(r.toJSON()))).claim(game.id, 4)).toBeNull();
   });
 });
+
+describe('timeoutAction', () => {
+  /** A tiny game: each turn the player says "a" or "b"; the bot always says "a", a timed-out human "b". */
+  const tiny: import('./game').GameDefinition<{ said: string[]; turn: number }, string> = {
+    id: 'tiny',
+    minPlayers: 2,
+    maxPlayers: 2,
+    defaultConfig: {},
+    sanitizeConfig: () => ({}),
+    setup: () => ({ said: [], turn: 0 }),
+    start: () => {},
+    awaiting: (s) => (s.said.length < 2 ? [`s${s.turn}`] : []),
+    validate: (_s, _seat, a) => (a === 'a' || a === 'b' ? null : 'bad'),
+    apply: (s, _seat, a) => {
+      s.said.push(a);
+      s.turn = 1 - s.turn;
+    },
+    view: (s) => s,
+    bot: () => 'a',
+    timeLimit: () => 3000,
+    timeoutAction: () => 'b',
+    isOver: (s) => s.said.length >= 2,
+    standings: () => [],
+  };
+
+  it('a human who times out gets the game’s timeout action; a bot plays as a bot; offline waits no longer than the game’s limit', () => {
+    let now = 0;
+    const host = RoomHost.create(tiny, 'BCDF', { now: () => now, random: seededRandom(1), send: () => {} });
+    host.hello({ t: 'hello', proto: PROTOCOL_VERSION, token: 'alice'.padEnd(16, '-'), name: 'Ana', avatar: { emoji: '🦊', color: 1 } });
+    host.handle('s0', { t: 'addBot' });
+    host.handle('s0', { t: 'start' });
+    // The human's own 3 s limit applies, not the 10 s offline grace.
+    host.disconnected('s0');
+    host.hello({ t: 'hello', proto: PROTOCOL_VERSION, token: 'alice'.padEnd(16, '-'), name: 'Ana', avatar: { emoji: '🦊', color: 1 } });
+    expect(host.nextWakeAt()! - now).toBeLessThanOrEqual(3000 + 1000);
+    while (host.nextWakeAt() !== null) {
+      now = host.nextWakeAt()!;
+      host.tick();
+    }
+    expect((host.snapshot().game as { said: string[] }).said).toEqual(['b', 'a']);
+  });
+});

@@ -1,0 +1,333 @@
+/* Atout — the site follows the app's "Salon de jour" system (see /design.md). */
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/Fraunces_900Black.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/BricolageGrotesque_800ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist_600SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --paper: #faf3e3;
+  --well: #eee5d3;
+  --raised: #fefbf4;
+  --rule: #d7ccba;
+  --lip: #c9bca7;
+  --ink: #0c252e;
+  --ink-2: #3d545d;
+  --ink-3: #5b7078;
+  --gold: #febf32;
+  --gold-lip: #c97f14;
+  --gold-ink: #965800;
+  --sky: #62cef0;
+  --sky-ink: #006599;
+  --mint: #77e4b2;
+  --mint-ink: #006f53;
+  --coral: #f96c4d;
+  --coral-ink: #b6341f;
+  --space: 4px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Geist', system-ui, -apple-system, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--sky-ink);
+  text-underline-offset: 3px;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 6) calc(var(--space) * 5) calc(var(--space) * 16);
+}
+
+/* ── Top bar ── */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: calc(var(--space) * 12);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand img {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid var(--rule);
+}
+
+.wordmark {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 900;
+  font-size: 30px;
+  letter-spacing: -0.5px;
+}
+
+.lang {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rule);
+  background: var(--raised);
+  box-shadow: 0 3px 0 var(--lip);
+}
+
+/* ── Titles ── */
+h1,
+h2,
+h3 {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  line-height: 1.12;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(34px, 7vw, 52px);
+}
+
+h2 {
+  font-size: 28px;
+  margin-top: calc(var(--space) * 14);
+  margin-bottom: calc(var(--space) * 4);
+}
+
+h3 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+  margin-top: calc(var(--space) * 8);
+  margin-bottom: calc(var(--space) * 2);
+}
+
+.lead {
+  font-size: 20px;
+  color: var(--ink-2);
+  margin: calc(var(--space) * 5) 0 calc(var(--space) * 7);
+  max-width: 34em;
+}
+
+p,
+li {
+  color: var(--ink-2);
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── Hero ── */
+.hero-icon {
+  width: 112px;
+  height: 112px;
+  border-radius: 26px;
+  border: 1.5px solid var(--rule);
+  box-shadow: 0 5px 0 var(--lip);
+  margin-bottom: calc(var(--space) * 8);
+}
+
+.soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--gold-ink);
+  border: 1.5px dashed var(--gold-lip);
+}
+
+.promises {
+  list-style: none;
+  padding: 0;
+  margin: calc(var(--space) * 8) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.promises li {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--well);
+}
+
+/* ── Games ── */
+.games {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.game {
+  background: var(--raised);
+  border: 1.5px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--lip);
+  padding: 18px 18px 16px;
+}
+
+.game h3 {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.game h3::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--dot, var(--gold));
+  flex: none;
+}
+
+.game p {
+  margin: 0;
+  font-size: 15px;
+}
+
+.game .players {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* ── Long text (privacy, support) ── */
+.doc h1 {
+  margin-bottom: calc(var(--space) * 3);
+}
+
+.doc .updated {
+  color: var(--ink-3);
+  font-size: 15px;
+  margin: 0 0 calc(var(--space) * 8);
+}
+
+.doc ul {
+  padding-left: 1.2em;
+}
+
+.doc li {
+  margin-bottom: 6px;
+}
+
+.summary {
+  background: var(--raised);
+  border: 1.5px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--lip);
+  padding: 4px 22px;
+}
+
+.contact {
+  display: inline-block;
+  font-weight: 600;
+  font-size: 18px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--sky);
+  color: var(--ink);
+  text-decoration: none;
+  border: 1.5px solid #0c8bbb;
+  box-shadow: 0 4px 0 #0c8bbb;
+}
+
+.faq dt {
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: calc(var(--space) * 6);
+}
+
+.faq dd {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
+
+/* ── Footer ── */
+footer {
+  margin-top: calc(var(--space) * 16);
+  padding-top: calc(var(--space) * 6);
+  border-top: 1.5px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-size: 15px;
+  color: var(--ink-3);
+}
+
+footer a {
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-icon {
+    animation: rise 420ms ease-out both;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}

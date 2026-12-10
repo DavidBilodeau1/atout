@@ -357,7 +357,9 @@ export class RoomHost {
         continue;
       }
       const level: BotLevel = seat.bot ? (seat.botLevel ?? 'normal') : 'normal';
-      const action = this.def.bot(game, due.seat, level, this.deps.random);
+      // A human still at the table who let the clock run out: the game may say what that means.
+      const timedOut = due.kind === 'bot' ? null : (this.def.timeoutAction?.(game, due.seat) ?? null);
+      const action = timedOut ?? this.def.bot(game, due.seat, level, this.deps.random);
       const err = this.def.validate(game, due.seat, action);
       if (err) {
         // A bot must never stall the table: drop the timer and surface the bug.
@@ -555,7 +557,9 @@ export class RoomHost {
         const [min, max] = BOT_THINK_MS;
         timers.push({ seat: seatId, kind, at: base + min + randomInt(this.deps.random, max - min) });
       } else if (kind === 'grace') {
-        timers.push({ seat: seatId, kind, at: base + DISCONNECT_GRACE_MS });
+        // A game's own short limit (a 4 s window) isn't stretched for someone offline.
+        const own = this.def.timeLimit?.(game, seatId) ?? null;
+        timers.push({ seat: seatId, kind, at: base + Math.min(DISCONNECT_GRACE_MS, own ?? DISCONNECT_GRACE_MS) });
       } else {
         const limit = this.def.timeLimit?.(game, seatId) ?? (this.s.config.turnSeconds ? this.s.config.turnSeconds * 1000 : null);
         if (limit) timers.push({ seat: seatId, kind, at: base + limit, total: limit });

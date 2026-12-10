@@ -4,15 +4,22 @@ Jeux de cartes entre amis, sur un paquet classique (A, 2–10, J, Q, K, jokers).
 Application mobile iOS + Android, sans compte : parties en ligne entre amis (code de salle) ou avec
 n'importe qui (« En ligne »), et en solo contre des bots.
 
-Quatre jeux :
+Six jeux :
 
 - **Quitte ou Double** — on retourne des cartes une à une ; un doublon et on perd tout.
 - **Dernière carte** — on vide sa main en suivant la sorte ou la valeur ; les figures font mal.
+- **La Grande Route** — une course de 1000 km : on avance, on se protège et on met des bâtons dans les roues des autres.
+- **Rami Mission** — chacun a une mission secrète (brelans, suites) à étaler avant les autres.
 - **L'Escalier** — on monte des escaliers de l'As à la Dame pour vider son talon.
 - **Paquet voleur** — on ramasse les cartes du centre, ou on vole le paquet des autres.
 
-Dernière carte et L'Escalier sont des versions libres de droits de jeux connus, jouées avec un paquet
-ordinaire : les cartes spéciales portent un symbole dessiné par l'app.
+Dernière carte, L'Escalier, La Grande Route et Rami Mission sont des versions libres de droits de jeux
+connus : noms, missions et dessins sont propres à l'app. La Grande Route a son propre paquet de
+106 cartes illustrées ; les autres se jouent avec un paquet ordinaire, dont les cartes spéciales
+portent un symbole dessiné par l'app.
+
+L'accueil n'a que quatre boutons : **En ligne**, **Créer**, **Rejoindre** et **Jouer solo**.
+« En ligne », « Créer » et « Jouer solo » ouvrent ensuite la page du choix du jeu.
 
 ## Principes
 
@@ -35,6 +42,8 @@ packages/engine   Moteur commun (TypeScript pur) : cartes, hasard, contrat d'un 
 packages/games    Les règles de chaque jeu (une implémentation de GameDefinition)
 apps/server       Serveur Cloudflare Workers + Durable Objects (une instance par salle)
 apps/mobile       App Expo (React Native) : écrans, animations, sons, FR/EN
+apps/site         Pages publiques (accueil, confidentialité, soutien), FR/EN, sur Cloudflare
+store             Fiche App Store (textes, réponses aux questionnaires) et captures d'écran
 ```
 
 Le même `RoomHost` fait tourner une salle en ligne (dans le Durable Object) et une partie solo
@@ -124,6 +133,23 @@ Publier sur les magasins demande un compte développeur : Apple (99 $ US/an) et 
 Pour les fiches des magasins : l'app ne collecte aucune donnée (« Data Not Collected » sur l'App Store,
 aucune donnée collectée ni partagée sur Google Play). Elle ne demande aucune autorisation à l'utilisateur.
 
+### Site (Cloudflare, gratuit)
+
+Les pages demandées par les magasins sont servies sur https://atout.thegrimoireapp.com
+(voir `apps/site/README.md`). Pour publier :
+
+```bash
+npx wrangler deploy -c apps/site/wrangler.jsonc
+```
+
+### App Store
+
+Tout ce qu'il faut entrer dans App Store Connect est dans `store/app-store.md`. Les captures
+(iPhone 6,9 po, 1320 × 2868) sont dans `store/screenshots/fr` et `store/screenshots/en`.
+`store/screenshots/compose.html` les met en page à partir de captures brutes de l'app web
+(fenêtre de 440 × 956 à l'échelle 3). `store/asc.mjs` envoie la fiche et les captures par l'API d'App Store Connect
+(`node store/asc.mjs check` pour la relire, `fill` pour l'écrire).
+
 ## Quitte ou Double — règles
 
 Paquet de 66 cartes, où chaque valeur a autant d'exemplaires que de points : un 1, deux 2,
@@ -187,3 +213,49 @@ vert (trèfles), jaune (piques). Les cartes 2–10 montrent leur chiffre ; les c
   - sinon, la carte reste au centre.
 - Prendre est obligatoire ; si plusieurs prises sont possibles, on choisit.
 - Mains vides : on redonne 4 cartes à chacun. Quand la pioche est épuisée, le plus gros paquet gagne.
+
+## La Grande Route — règles
+
+2 à 6 joueurs, un paquet de 106 cartes illustrées. En équipes de deux (option du salon, à 4 ou 6 joueurs),
+les partenaires sont assis face à face et partagent la même route.
+
+- **Distances** : Tortue 25 km (×10), Poule 50 (×10), Chat 75 (×10), Chevreuil 100 (×12), Faucon 200 (×4).
+- **Attaques** : Accident (×3), Panne sèche (×3), Crevaison (×3), Limite de vitesse (×4), Feu rouge (×5).
+- **Parades** : Réparation (×6), Essence (×6), Roue de secours (×6), Fin de limite (×6), Feu vert (×14).
+- **Bottes** (une de chaque) : Pilote expert, Camion-citerne, Pneus increvables, Véhicule prioritaire.
+
+- 6 cartes en main. À son tour, on pioche puis on joue une carte ou on en défausse une.
+- Pour rouler, il faut un Feu vert sur sa pile de bataille (le Véhicule prioritaire en tient lieu).
+  Une attaque bloque la route jusqu'à sa parade, puis il faut un Feu vert.
+- Sous une Limite de vitesse, on ne pose que des 25 ou 50 km. Au plus deux Faucons (200 km) par manche.
+- Il faut arriver **exactement** à 1000 km. Une botte protège pour toute la manche et fait rejouer.
+- **Coup fourré** : quand on reçoit l'attaque que sa botte contre, on a 4 secondes pour la poser
+  (bouton doré) ; l'attaque est annulée, on pioche une carte et on rejoue. La même pause suit chaque attaque,
+  pour ne rien révéler.
+- À l'écran : toucher une carte affiche ce qu'elle fait (et pourquoi elle ne se joue pas, s'il y a lieu),
+  puis on touche l'endroit où elle va : sa route (en or), l'adversaire attaqué (en corail) ou la défausse.
+  Une 2e touche sur une carte pour sa route la joue aussi. Bottes, coups fourrés et attaques s'affichent en grand au centre.
+- Fin de manche : quand une route atteint 1000 km, ou quand toutes les mains sont vides.
+  Points : les kilomètres, 100 par botte (300 de plus pour les quatre), 300 par coup fourré ;
+  pour le gagnant de la manche : 400 pour le voyage, 300 s'il a fini après l'épuisement de la pioche,
+  300 sans Faucon, 500 si personne d'autre n'a roulé.
+- Partie en une manche, ou à 2500 ou 5000 points (option du salon). À 5 ou 6 joueurs sans équipes,
+  les voyages complets sont rares : 2500 ou les équipes rendent la partie plus courte.
+
+## Rami Mission — règles
+
+2 à 6 joueurs, deux paquets avec leurs jokers (trois à 6 joueurs). Les 2 et les jokers sont libres :
+ils remplacent n'importe quelle carte, mais chaque combinaison garde au moins une vraie carte.
+
+- Chacun reçoit une **mission secrète** parmi 42 (deux brelans, une suite de 7 de même sorte,
+  quatre As, 8♠ à J♠…) et 13 cartes.
+- À son tour, on pioche (ou on prend la carte du dessus de la défausse, sauf avec une seule carte en main),
+  puis on finit par une défausse.
+- Quand on a toutes les cartes, on **étale toute sa mission d'un coup** (l'app trouve l'arrangement et le
+  montre avant). Ensuite on peut ajouter ses cartes sur toutes les combinaisons de la table et poser de
+  nouveaux brelans (pas de nouvelles suites). Un joker posé ne se reprend jamais.
+- Une suite ne fait pas le tour (pas de R-A-2) ; l'As est bas ou haut.
+- La manche finit quand quelqu'un vide sa main (ou quand tout le monde a étalé). Ceux qui ont étalé
+  reçoivent une nouvelle mission ; les autres gardent la leur.
+- Trois cartes-missions sont des **bonus** : réussies dès qu'on les reçoit.
+- Le premier à réussir 7 missions gagne (3 ou 5 au choix dans le salon), dès qu'il étale la dernière.
