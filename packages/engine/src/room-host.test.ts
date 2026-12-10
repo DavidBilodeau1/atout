@@ -364,6 +364,17 @@ describe('quick match registry', () => {
     expect(r.claim('derniere-carte', 10)).toBeNull();
   });
 
+  it('a quick game takes the table that has waited longest, whatever its game', () => {
+    const r = new MatchRegistry();
+    r.update('NEWR', open(1, 2_000), 0);
+    r.update('OTHR', open(3, 500, 'escalier'), 0);
+    expect(r.claim(null, 10)).toBe('OTHR');
+    // OTHR's last seat is held: the next one goes to the other game's table.
+    expect(r.claim(null, 10)).toBe('NEWR');
+    r.update('NEWR', open(4, 2_000), 20);
+    expect(r.claim(null, 20)).toBeNull();
+  });
+
   it('forgets tables that closed or went quiet', () => {
     const r = new MatchRegistry();
     r.update('ROOM', open(1, 0), 0);

@@ -13,6 +13,7 @@ import { GAME_UIS } from '@/games/registry';
 import type { GameUI } from '@/games/types';
 import { useT, type TKey } from '@/i18n';
 import { createRoom, quickMatch } from '@/net/server';
+import { quickParam } from '@/room/RoomScreen';
 import { usePalette, type Accent } from '@/theme/surface';
 import { color, radius, space } from '@/theme/tokens';
 
@@ -28,6 +29,8 @@ const MODES: Record<PlayMode, { accent: Accent | null; icon: IconName; title: TK
 /**
  * The second step after a home button: which game. Tapping a game goes
  * straight on: a public table (online), a private one (create) or the solo lobby.
+ * Online also offers a quick game first: the open table that has waited
+ * longest, whatever its game.
  */
 export default function Games() {
   const t = useT();
@@ -39,18 +42,19 @@ export default function Games() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const go = async (gameId: string) => {
+  /** `gameId` null: a quick game, any game (online only). */
+  const go = async (gameId: string | null) => {
     if (busy) return;
     setError(null);
-    if (mode === 'solo') {
+    if (mode === 'solo' && gameId) {
       router.push({ pathname: '/solo', params: { game: gameId } });
       return;
     }
-    setBusy(gameId);
+    setBusy(gameId ?? ANY);
     try {
-      if (mode === 'online') {
+      if (mode === 'online' || !gameId) {
         const code = await quickMatch(gameId);
-        router.push({ pathname: '/room/[code]', params: { code, quick: gameId } });
+        router.push({ pathname: '/room/[code]', params: { code, quick: quickParam(gameId) } });
       } else {
         const code = await createRoom(gameId);
         router.push({ pathname: '/room/[code]', params: { code } });
@@ -92,6 +96,11 @@ export default function Games() {
           </Animated.View>
         )}
         <View style={{ gap: space.md }}>
+          {mode === 'online' && (
+            <Animated.View entering={FadeInDown.delay(30).duration(380)}>
+              <QuickGameCard busy={busy === ANY} disabled={!!busy && busy !== ANY} onPress={() => go(null)} />
+            </Animated.View>
+          )}
           {GAME_UIS.map((g, k) => (
             <Animated.View key={g.id} entering={FadeInDown.delay(60 + k * 45).duration(380)}>
               <GameCard game={g} busy={busy === g.id} disabled={!!busy && busy !== g.id} onPress={() => go(g.id)} />
@@ -99,6 +108,47 @@ export default function Games() {
           ))}
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+/** `busy` while a quick game (any game) is being found. */
+const ANY = '*';
+
+/** Online's first choice: the open table that has waited longest, whatever the game (a random one opens if none). Gold, like the Online button. */
+function QuickGameCard({ busy, disabled, onPress }: { busy: boolean; disabled: boolean; onPress: () => void }) {
+  const t = useT();
+  const gold = usePalette().fills.gold;
+  const [pressed, setPressed] = useState(false);
+  return (
+    <View style={{ paddingBottom: 4, opacity: disabled ? 0.55 : 1 }}>
+      <View style={[styles.cardLip, { backgroundColor: gold.lip }]} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('games.quick')}. ${t('games.quickHint')}`}
+        accessibilityState={{ busy, disabled }}
+        disabled={disabled}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        onPress={() => {
+          haptic.tap();
+          onPress();
+        }}
+        style={[styles.card, styles.quick, { backgroundColor: gold.fill, borderColor: gold.lip }, pressed && styles.cardPressed]}
+      >
+        <View style={[styles.quickIcon, { borderColor: gold.on }]}>
+          <Icon name="bolt" size={20} color={gold.on} strokeWidth={2.4} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="title" size={22} style={{ lineHeight: 26, color: gold.on }}>
+            {t('games.quick')}
+          </Txt>
+          <Txt size={15} style={{ lineHeight: 20, color: gold.on, opacity: 0.85 }}>
+            {t('games.quickHint')}
+          </Txt>
+        </View>
+        {busy ? <ActivityIndicator color={gold.on} /> : <Icon name="chevron" size={20} color={gold.on} />}
+      </Pressable>
     </View>
   );
 }
@@ -237,6 +287,19 @@ const styles = StyleSheet.create({
   },
   cardPressed: {
     transform: [{ translateY: 3 }],
+  },
+  quick: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  quickIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardLip: {
     position: 'absolute',

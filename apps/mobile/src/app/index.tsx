@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardStyleProvider } from '@/components/cards/cardStyle';
@@ -8,7 +8,7 @@ import { PlayingCard } from '@/components/cards/PlayingCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Txt } from '@/components/ui/Txt';
-import { GAME_UIS, HOME_FAN } from '@/games/registry';
+import { HOME_FAN } from '@/games/registry';
 import { useT } from '@/i18n';
 import { usePrefs } from '@/state/prefs';
 import { usePalette } from '@/theme/surface';
@@ -19,8 +19,6 @@ export default function Home() {
   const t = useT();
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  // Small phones (320 pt wide) get narrower margins so the two-button rows keep their labels.
-  const narrow = useWindowDimensions().width < 360;
   const { profile } = usePrefs();
   const [heroHeight, setHeroHeight] = useState(0);
 
@@ -37,11 +35,7 @@ export default function Home() {
 
   return (
     <ScrollView
-      contentContainerStyle={[
-        styles.page,
-        { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg },
-        narrow && { paddingHorizontal: space.lg },
-      ]}
+      contentContainerStyle={[styles.page, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.topRow}>
@@ -66,29 +60,22 @@ export default function Home() {
           <Txt variant="hero" size={76} style={{ lineHeight: 78 }}>
             {t('app.name')}
           </Txt>
-          <Txt tone="dim" size={16}>
-            {t('home.tagline', { n: GAME_UIS.length })}
-          </Txt>
         </Animated.View>
       </View>
 
       <Animated.View entering={FadeInDown.delay(380).duration(500)} style={styles.actions}>
-        {/* Online with anyone, or a private table for friends (code); then joining a code, or solo. */}
-        <View style={{ flexDirection: 'row', gap: space.md }}>
-          <Button label={t('home.quick')} icon="globe" style={{ flex: 1 }} tight={narrow} onPress={() => pick('online')} />
-          <Button label={t('home.create')} icon="plus" variant="secondary" style={{ flex: 1 }} tight={narrow} onPress={() => pick('create')} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: space.md }}>
-          <Button label={t('home.join')} icon="enter" variant="sky" style={{ flex: 1 }} tight={narrow} onPress={() => router.push('/join')} />
-          <Button label={t('home.solo')} icon="bot" variant="mint" style={{ flex: 1 }} tight={narrow} onPress={() => pick('solo')} />
-        </View>
+        {/* One above the other: online with anyone, a private table for friends (code), joining a code, solo. */}
+        <Button label={t('home.quick')} icon="globe" onPress={() => pick('online')} />
+        <Button label={t('home.create')} icon="plus" variant="secondary" onPress={() => pick('create')} />
+        <Button label={t('home.join')} icon="enter" variant="sky" onPress={() => router.push('/join')} />
+        <Button label={t('home.solo')} icon="bot" variant="mint" onPress={() => pick('solo')} />
       </Animated.View>
     </ScrollView>
   );
 }
 
 /** Height of the wordmark under the fan. */
-const WORDMARK_HEIGHT = 80;
+const WORDMARK_HEIGHT = 78;
 
 /** Three cards from three games, fanned out, dealt in on launch, gently breathing. They fill the room above the wordmark. */
 function Fan({ space: room }: { space: number }) {

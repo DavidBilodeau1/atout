@@ -157,13 +157,14 @@ around its table, rules and home-screen fan):
 The home screen shows a game's emblems as overlapping filled **tokens**. Paquet
 voleur has no special cards: its tokens say *take* (mint) and *steal* (coral).
 
-The home screen itself has four buttons in a 2×2 grid, each in its role
-colour: **En ligne** gold, **Créer** cream (secondary), **Rejoindre** sky,
-**Jouer solo** mint. The fan above them shows one card from three games (the
+The home screen itself has four full-width buttons stacked under the wordmark
+(no tagline), each in its role colour: **En ligne** gold, **Créer** cream
+(secondary), **Rejoindre** sky, **Jouer solo** mint. The fan above them shows one card from three games (the
 Grande Route emergency vehicle stands in the middle). "En ligne", "Créer" and
 "Jouer solo" open the **game picker**: a chip in the mode's colour at the top,
 then one raised cream card per game (name, tokens, tagline, players, a Rules
-link and a chevron); the whole card is the button.
+link and a chevron); the whole card is the button. Online, a gold **Partie
+rapide** card (bolt in a ring, "any game") comes first.
 
 On the felt, hints ring cards in **gold** (a move that takes or builds) or
 **coral** (a steal); mint disappears on the green baize, so it is kept for

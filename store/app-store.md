@@ -128,7 +128,7 @@ Les jeux
 Entre amis, en un instant
 
 • Crée une table et partage son code : tes amis la rejoignent en quelques secondes.
-• Envie de jouer tout de suite ? « En ligne » te place à une table publique. Après 30 secondes, les places libres se remplissent de robots.
+• Envie de jouer tout de suite ? « En ligne » te place à une table publique du jeu de ton choix, ou « Partie rapide » à la première table ouverte, peu importe le jeu. Après 30 secondes, les places libres se remplissent de robots.
 • Seul ? Joue contre des robots faciles, moyens ou difficiles, même sans réseau.
 • De 2 à 8 joueurs selon le jeu.
 
@@ -161,7 +161,7 @@ The games
 With friends, in a moment
 
 • Create a table and share its code: your friends join in seconds.
-• Want to play right now? “Online” seats you at a public table. After 30 seconds, empty seats fill with bots.
+• Want to play right now? “Online” seats you at a public table of the game you pick, or “Quick game” at the first open table, whatever the game. After 30 seconds, empty seats fill with bots.
 • On your own? Play against easy, medium or hard bots, even offline.
 • 2 to 8 players, depending on the game.
 
@@ -186,7 +186,7 @@ How to test:
 1. Launch the app and enter any nickname (it stays on the device).
 2. "Play solo": pick a game, then "Start the game" to play against bots.
 3. Online play can be tested by one person:
-   - "Online": pick a game; you are seated at a public table. After 30 seconds, empty seats fill with bots and the game starts.
+   - "Online": pick a game, or "Quick game" at the top for the first open table of any game; you are seated at a public table. After 30 seconds, empty seats fill with bots and the game starts.
    - "Create": opens a private table with a code that friends enter with "Join". You can add bots and start right away.
 4. Each game's rules: the "Rules" link on its card in the game picker.
 

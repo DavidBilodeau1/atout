@@ -43,12 +43,16 @@ export async function createRoom(gameId: string): Promise<string> {
   return body.code;
 }
 
-/** Quick match: a public table of this game with a seat held for us (a new one if none was open). */
-export async function quickMatch(gameId: string): Promise<string> {
+/**
+ * Quick match: a public table with a seat held for us, of this game or of any
+ * game when `gameId` is null (a new table if none was open: of a random game
+ * for any game).
+ */
+export async function quickMatch(gameId: string | null): Promise<string> {
   const res = await request('/match', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ gameId }),
+    body: JSON.stringify(gameId === null ? { any: true } : { gameId }),
   });
   if (!res.ok) throw new ServerUnreachable();
   const body = (await res.json()) as { code: string };

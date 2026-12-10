@@ -27,11 +27,14 @@ export class MatchRegistry {
     else delete this.entries[code];
   }
 
-  /** The table of `gameId` that has waited longest with a free seat, which is then held for the caller. Null if none. */
-  claim(gameId: string, now: number): string | null {
+  /**
+   * The table that has waited longest with a free seat, of `gameId` or of any
+   * game when it is null; that seat is then held for the caller. Null if none.
+   */
+  claim(gameId: string | null, now: number): string | null {
     this.prune(now);
     const best = Object.values(this.entries)
-      .filter((e) => e.gameId === gameId && e.seats + e.reserved < e.size)
+      .filter((e) => (gameId === null || e.gameId === gameId) && e.seats + e.reserved < e.size)
       .sort((a, b) => a.openedAt - b.openedAt || (a.code < b.code ? -1 : 1))[0];
     if (!best) return null;
     best.reserved++;

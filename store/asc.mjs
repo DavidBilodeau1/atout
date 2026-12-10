@@ -106,6 +106,8 @@ async function check() {
   log('App', app.id, app.attributes.name, app.attributes.bundleId, 'primary locale', app.attributes.primaryLocale);
   const bundles = await all(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(listing.bundleId)}`);
   for (const b of bundles.filter((x) => x.attributes.identifier === listing.bundleId)) log('Bundle ID', b.attributes.identifier, '· team (App ID prefix)', b.attributes.seedId, '·', b.attributes.platform);
+  for (const b of await all(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=10`))
+    log('Build', b.attributes.version, '·', b.attributes.processingState, '· uploaded', b.attributes.uploadedDate);
   const { info, version } = await editable(app);
   log('App info', info?.id, JSON.stringify(info?.attributes));
   log('Version', version?.id, JSON.stringify(version?.attributes));

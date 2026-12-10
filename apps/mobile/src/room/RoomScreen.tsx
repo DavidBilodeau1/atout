@@ -52,11 +52,15 @@ export function RoomScreen({ connect, quick }: { connect: () => Connection; quic
   );
 }
 
-/** Sent here by quick match, for this game; `tries` counts the tables that filled up before we sat down. */
+/** Sent here by quick match, for this game (null: any game); `tries` counts the tables that filled up before we sat down. */
 export interface Quick {
-  gameId: string;
+  gameId: string | null;
   tries: number;
 }
+
+/** How quick match travels in the room's address: the game id, or "any". */
+export const quickParam = (gameId: string | null) => gameId ?? 'any';
+export const quickFromParam = (param: string): string | null => (param === 'any' ? null : param);
 
 /** Quick match gives up after this many tables that filled up under our feet. */
 const QUICK_TRIES = 3;
@@ -109,17 +113,18 @@ function Room({ store, quick }: { store: RoomStore; quick?: Quick }) {
   };
 
   // Quick match: the table filled up (or started) before we sat down. Find another one.
+  const isQuick = !!quick;
   const quickGame = quick?.gameId ?? null;
   const tries = quick?.tries ?? 0;
   const [retryFailed, setRetryFailed] = useState(false);
   const retry =
-    !!quickGame && !retryFailed && tries < QUICK_TRIES && (state.fatal === 'room_full' || state.fatal === 'in_progress' || state.fatal === 'not_found');
+    isQuick && !retryFailed && tries < QUICK_TRIES && (state.fatal === 'room_full' || state.fatal === 'in_progress' || state.fatal === 'not_found');
   useEffect(() => {
-    if (!retry || !quickGame) return;
+    if (!retry) return;
     let live = true;
     quickMatch(quickGame)
       .then((code) => {
-        if (live) router.replace({ pathname: '/room/[code]', params: { code, quick: quickGame, tries: String(tries + 1) } });
+        if (live) router.replace({ pathname: '/room/[code]', params: { code, quick: quickParam(quickGame), tries: String(tries + 1) } });
       })
       .catch(() => {
         if (live) setRetryFailed(true);

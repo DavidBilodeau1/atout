@@ -42,11 +42,9 @@ export interface ButtonProps {
   /** Shown after the label, e.g. a countdown ring. */
   trailing?: ReactNode;
   accessibilityHint?: string;
-  /** Less side padding, for buttons sharing a row on small phones. */
-  tight?: boolean;
 }
 
-export function Button({ label, onPress, variant = 'primary', size = 'lg', icon, disabled, loading, style, trailing, accessibilityHint, tight }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', size = 'lg', icon, disabled, loading, style, trailing, accessibilityHint }: ButtonProps) {
   const palette = usePalette();
   const press = useSharedValue(0);
   const inactive = disabled || loading;
@@ -77,7 +75,6 @@ export function Button({ label, onPress, variant = 'primary', size = 'lg', icon,
           style={[
             styles.face,
             { height: HEIGHT[size], borderRadius: r, backgroundColor: face, borderColor: border, borderWidth: variant === 'secondary' ? 1.5 : 0 },
-            tight && { paddingHorizontal: space.sm },
             faceStyle,
           ]}
         >

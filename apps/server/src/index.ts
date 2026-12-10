@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { HostDeps, Listing, RoomSnapshot, SeatId, ServerMsg } from '@atout/engine';
 import { MatchRegistry, RoomHost, isValidRoomCode, normalizeRoomCode, parseClientMsg, randomRoomCode, secureRandom } from '@atout/engine';
-import { getGame } from '@atout/games';
+import { GAMES, getGame } from '@atout/games';
 
 /**
  * Atout game server. Each room is a Durable Object named after its code. It
@@ -51,6 +51,14 @@ async function gameIdFrom(request: Request): Promise<string | null> {
   return getGame(gameId) ? gameId : null;
 }
 
+/** Quick match asks for one game (`{gameId}`) or for any (`{any: true}`): the game id, null for any, undefined if neither. */
+async function matchRequest(request: Request): Promise<string | null | undefined> {
+  const body = (await request.json().catch(() => null)) as { gameId?: unknown; any?: unknown } | null;
+  if (body?.any === true) return null;
+  const gameId = typeof body?.gameId === 'string' ? body.gameId : '';
+  return getGame(gameId) ? gameId : undefined;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -58,8 +66,8 @@ export default {
     if (url.pathname === '/health') return json({ ok: true });
 
     if (url.pathname === '/match' && request.method === 'POST') {
-      const gameId = await gameIdFrom(request);
-      if (!gameId) return json({ error: 'unknown_game' }, 400);
+      const gameId = await matchRequest(request);
+      if (gameId === undefined) return json({ error: 'unknown_game' }, 400);
       const code = await matchmaker(env).match(gameId);
       return code ? json({ code }) : json({ error: 'busy' }, 503);
     }
@@ -95,12 +103,13 @@ export default {
 
 /**
  * Quick match: the open public tables, kept up to date by the rooms
- * themselves. Sends a player to the table that has waited longest, or opens a
- * new one for them.
+ * themselves. Sends a player to the table that has waited longest (of their
+ * game, or of any game for a quick game), or opens a new one for them: of a
+ * game picked at random when any game will do.
  */
 export class Matchmaker extends DurableObject<Env> {
   private registry = new MatchRegistry();
-  /** A table being opened, per game: players arriving meanwhile join it instead of opening another. */
+  /** A table being opened, per game ('*' for any game): players arriving meanwhile join it instead of opening another. */
   private opening = new Map<string, Promise<string | null>>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -116,14 +125,15 @@ export class Matchmaker extends DurableObject<Env> {
     await this.persist();
   }
 
-  /** Code of a public table for `gameId` with a seat held for the caller. Null only if no room could be opened. */
-  async match(gameId: string): Promise<string | null> {
+  /** Code of a public table for `gameId` (any game if null) with a seat held for the caller. Null only if no room could be opened. */
+  async match(gameId: string | null): Promise<string | null> {
     const found = this.registry.claim(gameId, Date.now());
     if (found) {
       await this.persist();
       return found;
     }
-    const pending = this.opening.get(gameId);
+    const key = gameId ?? '*';
+    const pending = this.opening.get(key);
     if (pending) {
       await pending;
       const again = this.registry.claim(gameId, Date.now());
@@ -132,12 +142,13 @@ export class Matchmaker extends DurableObject<Env> {
         return again;
       }
     }
-    const opening = this.open(gameId);
-    this.opening.set(gameId, opening);
+    const ids = Object.keys(GAMES);
+    const opening = this.open(gameId ?? ids[Math.floor(secureRandom()() * ids.length)]);
+    this.opening.set(key, opening);
     try {
       return await opening;
     } finally {
-      this.opening.delete(gameId);
+      this.opening.delete(key);
     }
   }
 

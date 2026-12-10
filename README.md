@@ -19,7 +19,9 @@ connus : noms, missions et dessins sont propres à l'app. La Grande Route a son 
 portent un symbole dessiné par l'app.
 
 L'accueil n'a que quatre boutons : **En ligne**, **Créer**, **Rejoindre** et **Jouer solo**.
-« En ligne », « Créer » et « Jouer solo » ouvrent ensuite la page du choix du jeu.
+« En ligne », « Créer » et « Jouer solo » ouvrent ensuite la page du choix du jeu. En ligne, elle
+commence par **Partie rapide** : la table publique ouverte depuis le plus longtemps, peu importe le
+jeu (s'il n'y en a aucune, une table d'un jeu tiré au hasard s'ouvre).
 
 ## Principes
 
