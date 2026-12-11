@@ -71,7 +71,7 @@ export const grFr = {
   'gr.tip.later': 'Tu pourras la jouer à ton tour.',
   'gr.why.not_rolling': 'Tu ne roules pas : il te faut d’abord un Feu vert.',
   'gr.why.not_rolling_fix': 'Tu es arrêté : il te faut d’abord la carte « {card} ».',
-  'gr.why.too_far': 'Trop loin : il faut arriver pile à 1000 km.',
+  'gr.why.too_far': 'Trop loin : il faut arriver pile à {km} km.',
   'gr.why.max_200': 'Déjà deux cartes de 200 km cette manche.',
   'gr.why.speed_limit': 'Limite de vitesse : 25 ou 50 km seulement.',
   'gr.why.nothing_to_fix': 'Rien à réparer pour l’instant.',
@@ -93,8 +93,23 @@ export const grFr = {
   'gr.event.again': '{name} rejoue',
   'gr.event.againYou': 'Tu rejoues',
   'gr.event.deckOut': 'Plus de pioche : on finit les mains',
-  'gr.event.trip': '{name} arrive au bout des 1000 km !',
-  'gr.event.tripYou': 'Tu arrives au bout des 1000 km !',
+  'gr.event.trip': '{name} arrive au bout des {km} km !',
+  'gr.event.tripYou': 'Tu arrives au bout des {km} km !',
+  'gr.event.extend': '{name} allonge : cap sur {km} km !',
+  'gr.event.extendYou': 'Allonge : cap sur {km} km !',
+  'gr.event.stalled': 'Plus personne ne peut avancer : fin de la manche',
+  'gr.deciding': '{name} : allonge ?',
+  'gr.ext.title': 'Tu as fait tes {km} km !',
+  'gr.ext.text': 'Allonger jusqu’à {full} km ? Si tu y arrives, +{pts} pour toi. Sinon, +{pts} pour chacun des autres.',
+  'gr.ext.textTeam': 'Allonger jusqu’à {full} km ? Si ton équipe y arrive, +{pts}. Sinon, +{pts} pour chacun des autres.',
+  'gr.ext.go': 'Allonge !',
+  'gr.ext.stop': 'Arrêter ici',
+  'gr.look.yours': 'Sur ta route.',
+  'gr.look.road': 'Sur la route de {name}.',
+  'gr.look.coup': 'Posée en coup fourré.',
+  'gr.look.discard': 'La dernière carte défaussée.',
+  'gr.look.fixYou': 'Pour t’en sortir : « {card} ».',
+  'gr.look.fix': 'Pour s’en sortir : « {card} ».',
 
   'gr.stamp.accident': 'Accident',
   'gr.stamp.empty': 'Panne',
@@ -102,7 +117,8 @@ export const grFr = {
   'gr.stamp.limit': '50',
   'gr.stamp.stop': 'Stop',
   'gr.stamp.coup': 'Coup fourré',
-  'gr.stamp.trip': '1000 km',
+  'gr.stamp.trip': '{km} km',
+  'gr.stamp.extend': 'Allonge',
   'gr.handTitle': 'Fin de la manche {n}',
   'gr.score.km': 'Kilomètres',
   'gr.score.safeties': 'Bottes',
@@ -112,6 +128,7 @@ export const grFr = {
   'gr.score.delayed': 'Arrivée après la pioche',
   'gr.score.safeTrip': 'Sans 200 km',
   'gr.score.shutout': 'Capot',
+  'gr.score.extension': 'Allonge',
   'gr.score.hand': 'Manche',
 
   'gr.opt.target': 'Fin de la partie',
@@ -126,7 +143,7 @@ export const grFr = {
 
   'gr.rules.goal': 'But du jeu',
   'gr.rules.goalText':
-    'Parcours exactement 1000 km avant les autres en posant des cartes de distance sur ta route. Les adversaires te mettent des bâtons dans les roues ; tu t’en sors avec les parades, ou mieux, avec les bottes.',
+    'Fais toute la distance du voyage avant les autres en posant des cartes de distance sur ta route : de 600 à 1000 km selon la table. Les adversaires te mettent des bâtons dans les roues ; tu t’en sors avec les parades, ou mieux, avec les bottes.',
   'gr.rules.turn': 'À ton tour',
   'gr.rules.turnText':
     'Tu pioches une carte (automatiquement), puis tu en joues une ou tu en défausses une. Chacun garde 6 cartes en main. Touche une carte pour voir ce qu’elle fait, puis touche l’endroit où elle va : ta route, l’adversaire à attaquer ou la défausse. Une carte pour ta route se joue aussi en la touchant une 2e fois.',
@@ -134,7 +151,16 @@ export const grFr = {
   'gr.rules.goText': 'Pour rouler, il te faut un feu vert sur ta pile de bataille. Tant qu’il n’y en a pas, tu ne peux pas poser de kilomètres.',
   'gr.rules.distance': 'Les kilomètres',
   'gr.rules.distanceText':
-    'Pose 25, 50, 75, 100 ou 200 km sur ta route. Il faut arriver pile à 1000 : une carte qui dépasse ne se joue pas. Deux cartes de 200 au plus par manche.',
+    'Pose 25, 50, 75, 100 ou 200 km sur ta route. Il faut arriver pile au bout du voyage : une carte qui dépasse ne se joue pas. Deux cartes de 200 au plus par manche.',
+  'gr.rules.trip': 'La distance et le paquet',
+  'gr.rules.tripText':
+    'Comme dans les règles officielles, le voyage et le paquet dépendent de la table (106 cartes au complet, dont 18 attaques) :\n• 2 ou 3 joueurs : 700 km, 13 attaques.\n• 4 joueurs en équipes : 1000 km, paquet complet.\n• 6 joueurs en équipes : 700 km, paquet complet.\nSans équipes à 4 joueurs ou plus, les attaques bloqueraient tout le monde ; on joue alors avec 8 attaques : 700 km à 4 joueurs, 600 km à 5 ou 6.',
+  'gr.rules.extension': 'L’allonge',
+  'gr.rules.extensionText':
+    'Sur un voyage de moins de 1000 km, celui qui arrive au bout choisit : s’arrêter (la manche est finie) ou allonger jusqu’à 1000 km pour tout le monde, et la manche continue. S’il fait les 1000 km, il marque 200 points de plus ; sinon, chacun des autres les marque.',
+  'gr.rules.end': 'Fin de la manche',
+  'gr.rules.endText':
+    'La manche finit quand quelqu’un arrive au bout du voyage, quand toutes les cartes ont été jouées, ou d’elle-même dès que plus personne ne peut avancer avec les cartes qui restent. Les bottes encore en main ne comptent pas.',
   'gr.rules.hazards': 'Les attaques',
   'gr.rules.hazardsText':
     'Accident, panne d’essence, crevaison et feu rouge se posent sur un adversaire qui roule : il s’arrête. La limite de vitesse se pose sur n’importe qui : il ne peut plus jouer que des 25 et des 50.',
@@ -152,7 +178,7 @@ export const grFr = {
     'À 4 ou 6 joueurs, si l’option est choisie, les partenaires sont face à face et font la route ensemble : une seule route, les points en commun.',
   'gr.rules.score': 'Les points',
   'gr.rules.scoreText':
-    'À la fin de chaque manche : 1 point par kilomètre, 100 par botte (300 de plus pour les quatre), 300 par coup fourré. Pour le voyage complet : 400, plus 300 si la pioche était vide, 300 sans carte de 200, 500 si les autres n’ont pas bougé (capot). La partie se joue en une manche, ou jusqu’à 2500 ou 5000 points.',
+    'À la fin de chaque manche : 1 point par kilomètre, 100 par botte (300 de plus pour les quatre), 300 par coup fourré. Pour le voyage complet : 400, plus 300 si la pioche était vide, 300 sans carte de 200, 500 si les autres n’ont pas bougé (capot), 200 pour une allonge réussie. La partie se joue en une manche, ou jusqu’à 2500 ou 5000 points.',
 };
 
 export type GrKey = keyof typeof grFr;
@@ -230,7 +256,7 @@ export const grEn: Record<GrKey, string> = {
   'gr.tip.later': 'You can play it on your turn.',
   'gr.why.not_rolling': 'You aren’t rolling: you need a Green light first.',
   'gr.why.not_rolling_fix': 'You’re stopped: you need “{card}” first.',
-  'gr.why.too_far': 'Too far: you must finish at exactly 1000 km.',
+  'gr.why.too_far': 'Too far: you must finish at exactly {km} km.',
   'gr.why.max_200': 'Already two 200 km cards this hand.',
   'gr.why.speed_limit': 'Speed limit: 25 or 50 km only.',
   'gr.why.nothing_to_fix': 'Nothing to fix right now.',
@@ -252,8 +278,23 @@ export const grEn: Record<GrKey, string> = {
   'gr.event.again': '{name} plays again',
   'gr.event.againYou': 'You play again',
   'gr.event.deckOut': 'Draw pile empty: hands are played out',
-  'gr.event.trip': '{name} completes the 1000 km!',
-  'gr.event.tripYou': 'You complete the 1000 km!',
+  'gr.event.trip': '{name} completes the {km} km!',
+  'gr.event.tripYou': 'You complete the {km} km!',
+  'gr.event.extend': '{name} goes on: next stop {km} km!',
+  'gr.event.extendYou': 'Going on: next stop {km} km!',
+  'gr.event.stalled': 'Nobody can move on any more: end of the hand',
+  'gr.deciding': '{name}: go on?',
+  'gr.ext.title': 'You made your {km} km!',
+  'gr.ext.text': 'Go on to {full} km? Make it and you get +{pts}. Fall short and every other side gets +{pts}.',
+  'gr.ext.textTeam': 'Go on to {full} km? If your team makes it, +{pts}. If not, every other side gets +{pts}.',
+  'gr.ext.go': 'Go on!',
+  'gr.ext.stop': 'Stop here',
+  'gr.look.yours': 'On your road.',
+  'gr.look.road': 'On {name}’s road.',
+  'gr.look.coup': 'Played as a counter.',
+  'gr.look.discard': 'The last card discarded.',
+  'gr.look.fixYou': 'Your way out: “{card}”.',
+  'gr.look.fix': 'Their way out: “{card}”.',
 
   'gr.stamp.accident': 'Crash',
   'gr.stamp.empty': 'Empty',
@@ -261,7 +302,8 @@ export const grEn: Record<GrKey, string> = {
   'gr.stamp.limit': '50',
   'gr.stamp.stop': 'Stop',
   'gr.stamp.coup': 'Counter',
-  'gr.stamp.trip': '1000 km',
+  'gr.stamp.trip': '{km} km',
+  'gr.stamp.extend': 'Going on',
   'gr.handTitle': 'End of hand {n}',
   'gr.score.km': 'Kilometres',
   'gr.score.safeties': 'Safeties',
@@ -271,6 +313,7 @@ export const grEn: Record<GrKey, string> = {
   'gr.score.delayed': 'Finished after the draw pile',
   'gr.score.safeTrip': 'No 200 km',
   'gr.score.shutout': 'Shutout',
+  'gr.score.extension': 'Extension',
   'gr.score.hand': 'Hand',
 
   'gr.opt.target': 'End of the game',
@@ -285,7 +328,7 @@ export const grEn: Record<GrKey, string> = {
 
   'gr.rules.goal': 'Goal',
   'gr.rules.goalText':
-    'Drive exactly 1000 km before everyone else by laying distance cards on your road. Your opponents throw obstacles in your way; you get out of trouble with remedies, or better, with safeties.',
+    'Drive the whole trip before everyone else by laying distance cards on your road: 600 to 1000 km depending on the table. Your opponents throw obstacles in your way; you get out of trouble with remedies, or better, with safeties.',
   'gr.rules.turn': 'Your turn',
   'gr.rules.turnText':
     'You draw a card (automatically), then play one or discard one. Everyone keeps 6 cards in hand. Tap a card to see what it does, then tap where it goes: your road, the opponent to attack or the discard pile. A card for your road also plays with a second tap.',
@@ -293,7 +336,16 @@ export const grEn: Record<GrKey, string> = {
   'gr.rules.goText': 'To drive, you need a green light on your battle pile. Until then, you can’t lay any kilometres.',
   'gr.rules.distance': 'Kilometres',
   'gr.rules.distanceText':
-    'Lay 25, 50, 75, 100 or 200 km on your road. You must land on 1000 exactly: a card that goes past it can’t be played. At most two 200s per hand.',
+    'Lay 25, 50, 75, 100 or 200 km on your road. You must land exactly at the end of the trip: a card that goes past it can’t be played. At most two 200s per hand.',
+  'gr.rules.trip': 'Trip and deck',
+  'gr.rules.tripText':
+    'As in the official rules, the trip and the deck depend on the table (106 cards in all, 18 of them hazards):\n• 2 or 3 players: 700 km, 13 hazards.\n• 4 players in teams: 1000 km, full deck.\n• 6 players in teams: 700 km, full deck.\nWithout teams at 4 players or more, the hazards would stop everyone; the game then uses 8 hazards: 700 km with 4 players, 600 km with 5 or 6.',
+  'gr.rules.extension': 'Going on (allonge)',
+  'gr.rules.extensionText':
+    'On a trip shorter than 1000 km, whoever reaches the end chooses: stop (the hand is over) or go on to 1000 km for everyone, and the hand continues. Make the 1000 km and you score 200 more; fall short and every other side scores them.',
+  'gr.rules.end': 'End of a hand',
+  'gr.rules.endText':
+    'A hand ends when someone completes the trip, when every card has been played, or on its own as soon as nobody can move on with the cards left. Safeties still in hand count nothing.',
   'gr.rules.hazards': 'Attacks',
   'gr.rules.hazardsText':
     'Accident, out of gas, flat tire and red light go on an opponent who is rolling: they stop. A speed limit goes on anyone: they can only play 25s and 50s.',
@@ -310,5 +362,5 @@ export const grEn: Record<GrKey, string> = {
   'gr.rules.teamsText': 'With 4 or 6 players, if the option is on, partners sit across from each other and drive together: one road, shared points.',
   'gr.rules.score': 'Points',
   'gr.rules.scoreText':
-    'At the end of each hand: 1 point per kilometre, 100 per safety (300 more for all four), 300 per counter. For a completed trip: 400, plus 300 if the draw pile was empty, 300 without any 200, 500 if nobody else moved (shutout). Play one hand, or up to 2500 or 5000 points.',
+    'At the end of each hand: 1 point per kilometre, 100 per safety (300 more for all four), 300 per counter. For a completed trip: 400, plus 300 if the draw pile was empty, 300 without any 200, 500 if nobody else moved (shutout), 200 for a successful extension. Play one hand, or up to 2500 or 5000 points.',
 };

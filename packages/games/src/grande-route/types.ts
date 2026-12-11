@@ -23,7 +23,7 @@ export const HAZARDS: readonly HazardKey[] = ['accident', 'empty', 'flat', 'limi
 export const REMEDIES: readonly RemedyKey[] = ['repair', 'fuel', 'spare', 'unlimited', 'go'];
 export const SAFETIES: readonly SafetyKey[] = ['ace', 'tanker', 'proof', 'priority'];
 
-/** 106 cards, the classic make-up. */
+/** 106 cards, the classic make-up (the full deck; some tables play with fewer hazards, see tableRules). */
 export const DECK_COUNTS: Record<RouteKey, number> = {
   d25: 10,
   d50: 10,
@@ -45,6 +45,7 @@ export const DECK_COUNTS: Record<RouteKey, number> = {
   proof: 1,
   priority: 1,
 };
+/** Size of the classic deck. A table's own deck may be smaller (see tableRules). */
 export const DECK_SIZE = 106;
 
 export const KM: Record<DistanceKey, number> = { d25: 25, d50: 50, d75: 75, d100: 100, d200: 200 };
@@ -54,8 +55,12 @@ export const REMEDY_FOR: Record<HazardKey, RemedyKey> = { accident: 'repair', em
 export const SAFETY_FOR: Record<HazardKey, SafetyKey> = { accident: 'ace', empty: 'tanker', flat: 'proof', limit: 'priority', stop: 'priority' };
 
 export const HAND_SIZE = 6;
-/** A trip is exactly this long: a distance card that would go past it can't be played. */
-export const TRIP_KM = 1000;
+/**
+ * The longest trip. A hand's trip is exactly its distance (a distance card that
+ * would go past it can't be played): 1000 km, or shorter on some tables (see
+ * tableRules), where an "allonge" may stretch it back to this.
+ */
+export const FULL_TRIP_KM = 1000;
 /** Under a speed limit, only distance cards up to this many km. */
 export const LIMIT_KM = 50;
 /** 200 km cards a team may play in one hand. */
@@ -63,6 +68,8 @@ export const MAX_200 = 2;
 
 /** After every attack, the attacked side has this long to answer with a "coup fourré". */
 export const COUNTER_MS = 4000;
+/** A side that reaches a short trip has this long to call an allonge (else it stops there). */
+export const EXTENSION_MS = 8000;
 export const HAND_SUMMARY_MS = 25_000;
 
 /** Points, scored at the end of each hand. */
@@ -76,6 +83,8 @@ export const DELAYED_POINTS = 300;
 export const SAFE_TRIP_POINTS = 300;
 /** Trip completed while every other side is still at 0 km. */
 export const SHUTOUT_POINTS = 500;
+/** Allonge: to the side that called it if it completes the full trip, else to every other side. */
+export const EXTENSION_POINTS = 200;
 
 /** Points to win; 0 = a single hand. */
 export type TargetChoice = 0 | 2500 | 5000;
@@ -107,6 +116,8 @@ export interface HandScore {
   delayed: number;
   safeTrip: number;
   shutout: number;
+  /** Allonge bonus (see EXTENSION_POINTS). */
+  extension: number;
   total: number;
 }
 
@@ -138,6 +149,13 @@ export interface GrPlayer {
   team: number;
 }
 
+/** A side reached a short trip: the player who got it there decides whether to call an allonge. */
+export interface Decision {
+  team: number;
+  /** Index (into `players`) of the player deciding. */
+  player: number;
+}
+
 /** The short pause after an attack, during which the attacked side may answer with its safety. */
 export interface Counter {
   /** Attacked side. */
@@ -153,6 +171,16 @@ export interface GrState {
   config: GrConfig;
   /** Points to win (0 = one hand). */
   target: number;
+  /** This table's deck make-up (see tableRules). */
+  counts: Record<RouteKey, number>;
+  /** This table's trip, km: each hand starts with it as its goal. */
+  baseTrip: number;
+  /** The goal of the hand being played, km: `baseTrip`, or FULL_TRIP_KM after an allonge. */
+  trip: number;
+  /** Side that called an allonge this hand, or null. */
+  extension: number | null;
+  /** The pending allonge decision (phase 'extension'). */
+  decision: Decision | null;
   teams: GrTeam[];
   players: GrPlayer[];
   /** Secret. Top of the draw pile = last. */
@@ -167,9 +195,9 @@ export interface GrState {
   counter: Counter | null;
   /** The draw pile ran out during this hand. */
   deckOut: boolean;
-  /** Side that drove exactly 1000 km this hand. */
+  /** Side that completed the trip this hand. */
   finished: number | null;
-  phase: 'play' | 'counter' | 'handEnd' | 'gameEnd';
+  phase: 'play' | 'counter' | 'extension' | 'handEnd' | 'gameEnd';
   ready: SeatId[];
   winners: SeatId[];
 }
@@ -182,6 +210,10 @@ export type GrAction =
   | { type: 'coup' }
   /** During that pause: let it pass (what a timer does). */
   | { type: 'pass' }
+  /** Your side just reached a short trip: stretch it to FULL_TRIP_KM (an allonge)… */
+  | { type: 'extend' }
+  /** …or stop there and complete the trip (what a timer does). */
+  | { type: 'stop' }
   /** Ready for the next hand. */
   | { type: 'next' };
 
@@ -213,8 +245,12 @@ export type GrEvent =
   /** Nothing left in hand (after the draw pile ran out): turn over. */
   | { type: 'pass'; seat: SeatId }
   | { type: 'deckOut' }
-  /** Side `team` reached exactly 1000 km: the hand is over. */
+  /** `seat` called an allonge for side `team`: the goal is now FULL_TRIP_KM for every side. */
+  | { type: 'extend'; seat: SeatId; team: number }
+  /** Side `team` completed the trip: the hand is over. */
   | { type: 'trip'; team: number }
+  /** No side can add distance any more with the cards left: the hand is over (cards in hand count nothing). */
+  | { type: 'stalled' }
   | { type: 'handEnd'; scores: { team: number; score: HandScore; total: number }[] }
   | { type: 'gameEnd'; winners: SeatId[] }
   | { type: 'ready'; seat: SeatId };
@@ -260,6 +296,19 @@ export interface Blocked {
 export interface GrView {
   config: GrConfig;
   target: number;
+  /** Goal of the hand being played, km (the table's trip, or FULL_TRIP_KM after an allonge). */
+  trip: number;
+  /** The table's trip, km. */
+  baseTrip: number;
+  /** Cards in this table's deck. */
+  deckSize: number;
+  /** Side that called an allonge this hand, or null. */
+  extension: number | null;
+  /**
+   * A side reached a short trip and `seat` decides on an allonge. `canExtend` is
+   * true only for that viewer.
+   */
+  decision: { team: number; seat: SeatId; canExtend: boolean } | null;
   /** Teams are in play (4 or 6 players with the option on). */
   teams: boolean;
   sides: GrTeamView[];

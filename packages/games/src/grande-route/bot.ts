@@ -2,14 +2,18 @@ import type { BotLevel, Card, Random, SeatId } from '@atout/engine';
 import { pick } from '@atout/engine';
 import { HAZARD_FOR, canCoup, cardType, hasSafety, indexOf, isLimited, isRolling, kmOf, legalPlays, routeKey, sortHand, topKey, twoHundredsOf } from './rules';
 import type { DistanceKey, GrAction, GrState, GrTeam, HazardKey, RemedyKey, RouteKey, SafetyKey } from './types';
-import { DECK_COUNTS, HAZARDS, KM, LIMIT_KM, MAX_200, REMEDY_FOR, SAFETY_FOR, TRIP_KM } from './types';
+import { FULL_TRIP_KM, HAZARDS, KM, LIMIT_KM, MAX_200, REMEDY_FOR, SAFETY_FOR } from './types';
 
 /** Share of an easy bot's turns spent on a random legal move. */
 const EASY_RANDOM = 0.5;
 /** With this few cards left to draw, safeties are played for their points instead of kept for a coup fourré. */
 const BANK_SAFETIES_AT = 8;
-/** Hard: the no-200 bonus is not worth a slower race once a rival is this close to home. */
-const SAFE_TRIP_RIVAL_KM = 700;
+/** Hard: the no-200 bonus is not worth a slower race once a rival has driven this share of the trip. */
+const SAFE_TRIP_RIVAL_SHARE = 0.7;
+/** A side this close to home (share of the trip left) is the one to stop. */
+const NEAR_HOME_SHARE = 0.3;
+/** Easy: how often it calls an allonge, whatever the odds. */
+const EASY_EXTEND = 0.35;
 /** Hard, with several rivals: a side this far behind us is not worth a hazard while we can drive. */
 const HARD_BEHIND_KM = 100;
 /** How much a hazard hurts: a red light is fixed by any of 14 green lights, a speed limit only slows down. */
@@ -41,7 +45,7 @@ function options(s: GrState, i: number): Option[] {
  * card played; this is exactly that memory.
  */
 export function unseen(s: GrState, i: number): Counts {
-  const left = { ...DECK_COUNTS };
+  const left = { ...s.counts };
   const seen = [...s.players[i].hand, ...s.discard, ...s.teams.flatMap((t) => [...t.battle, ...t.speed, ...t.distance, ...t.safeties.map((x) => x.card)])];
   for (const c of seen) left[routeKey(c)]--;
   return left;
@@ -57,38 +61,41 @@ function randomMove(s: GrState, i: number, random: Random): GrAction {
 }
 
 /** A distance card that would fit once the speed limit is gone. */
-function bigFit(t: GrTeam, card: Card): boolean {
+function bigFit(s: GrState, t: GrTeam, card: Card): boolean {
   const key = routeKey(card);
   if (cardType(key) !== 'distance' || KM[key as DistanceKey] <= LIMIT_KM) return false;
-  return kmOf(t) + KM[key as DistanceKey] <= TRIP_KM && (key !== 'd200' || twoHundredsOf(t) < MAX_200);
+  return kmOf(t) + KM[key as DistanceKey] <= s.trip && (key !== 'd200' || twoHundredsOf(t) < MAX_200);
 }
 
+/** Within the last stretch of the trip. */
+const nearHome = (s: GrState, km: number) => s.trip - km <= s.trip * NEAR_HOME_SHARE;
+
 /** Not rolling, or limited with big distances to play, and no remedy for it in hand: the safety that unblocks the side. */
-function unstick(t: GrTeam, hand: Card[], opts: Option[]): Option | null {
+function unstick(s: GrState, t: GrTeam, hand: Card[], opts: Option[]): Option | null {
   const need: SafetyKey[] = [];
   if (!isRolling(t)) {
     const top = topKey(t.battle);
     need.push(top !== null && cardType(top) === 'hazard' ? SAFETY_FOR[top as HazardKey] : 'priority');
-  } else if (isLimited(t) && !hand.some((c) => routeKey(c) === 'unlimited') && hand.some((c) => bigFit(t, c))) {
+  } else if (isLimited(t) && !hand.some((c) => routeKey(c) === 'unlimited') && hand.some((c) => bigFit(s, t, c))) {
     need.push('priority');
   }
   return opts.find((o) => need.includes(o.key as SafetyKey)) ?? null;
 }
 
 /** How much hitting side `u` with `h` is worth (0 = not worth it). The leader first, more so near the finish or ahead of us. */
-function attackValue(mine: GrTeam, u: GrTeam, h: HazardKey, level: BotLevel, counts: Counts): number {
+function attackValue(s: GrState, mine: GrTeam, u: GrTeam, h: HazardKey, level: BotLevel, counts: Counts): number {
   const km = kmOf(u);
   // A speed limit only slows a side that still needs more than 50 km at a time.
-  if (h === 'limit' && TRIP_KM - km <= LIMIT_KM) return 0;
+  if (h === 'limit' && s.trip - km <= LIMIT_KM) return 0;
   let v = 100 + km + HAZARD_BITE[h];
   if (km > kmOf(mine)) v += 100;
-  if (TRIP_KM - km <= 300) v += 200;
+  if (nearHome(s, km)) v += 200;
   if (level === 'hard') {
     // The side most likely to finish: already rolling.
     if (isRolling(u)) v += 50;
     // Its remedy mostly gone: harder to fix.
     const remedy = REMEDY_FOR[h];
-    v += 60 * (1 - counts[remedy] / DECK_COUNTS[remedy]);
+    v += 60 * (1 - counts[remedy] / s.counts[remedy]);
     // Its safety still out there: the target might answer with a coup fourré.
     if (counts[SAFETY_FOR[h]] > 0) v -= 30;
   }
@@ -102,7 +109,7 @@ function attackValue(mine: GrTeam, u: GrTeam, h: HazardKey, level: BotLevel, cou
 function worthHitting(s: GrState, mine: GrTeam, u: GrTeam, canDrive: boolean): boolean {
   if (s.teams.length <= 2 || !canDrive) return true;
   const km = kmOf(u);
-  return km >= kmOf(mine) - HARD_BEHIND_KM || TRIP_KM - km <= 300;
+  return km >= kmOf(mine) - HARD_BEHIND_KM || nearHome(s, km);
 }
 
 function chooseAttack(s: GrState, mine: GrTeam, opts: Option[], level: BotLevel, counts: Counts): GrAction | null {
@@ -113,7 +120,7 @@ function chooseAttack(s: GrState, mine: GrTeam, opts: Option[], level: BotLevel,
     if (cardType(o.key) !== 'hazard') continue;
     for (const target of o.targets ?? []) {
       if (level === 'hard' && !worthHitting(s, mine, s.teams[target], canDrive)) continue;
-      const v = attackValue(mine, s.teams[target], o.key as HazardKey, level, counts);
+      const v = attackValue(s, mine, s.teams[target], o.key as HazardKey, level, counts);
       if (v > bestValue) {
         bestValue = v;
         best = playMove(o, target);
@@ -146,9 +153,9 @@ export function canComplete(km: number, cards: Card[], max200: number): boolean 
  * what is left, and no rival is about to finish.
  */
 function keepSafeTrip(s: GrState, mine: GrTeam, hand: Card[]): boolean {
-  if (twoHundredsOf(mine) > 0 || s.teams.some((t) => t !== mine && kmOf(t) > SAFE_TRIP_RIVAL_KM)) return false;
+  if (twoHundredsOf(mine) > 0 || s.teams.some((t) => t !== mine && kmOf(t) > s.trip * SAFE_TRIP_RIVAL_SHARE)) return false;
   const short = hand.filter((c) => cardType(routeKey(c)) === 'distance' && routeKey(c) !== 'd200');
-  return short.reduce((sum, c) => sum + kmOfCard(c), 0) >= TRIP_KM - kmOf(mine);
+  return short.reduce((sum, c) => sum + kmOfCard(c), 0) >= s.trip - kmOf(mine);
 }
 
 /**
@@ -162,7 +169,7 @@ function chooseDistance(s: GrState, i: number, opts: Option[], level: BotLevel):
   if (!distances.length) return null;
   if (level !== 'hard') return playMove(distances[0]);
   if (keepSafeTrip(s, mine, hand) && distances.some((o) => o.key !== 'd200')) distances = distances.filter((o) => o.key !== 'd200');
-  const left = TRIP_KM - kmOf(mine);
+  const left = s.trip - kmOf(mine);
   const max200 = MAX_200 - twoHundredsOf(mine);
   const finishable = distances.find((o) => {
     const rest = hand.filter((c) => c !== o.card && cardType(routeKey(c)) === 'distance');
@@ -219,7 +226,7 @@ function keepValue(s: GrState, i: number, card: Card, level: BotLevel, counts: C
     case 'distance': {
       const km = KM[key as DistanceKey];
       // Can never fit: past 1000 km, or a 200 beyond the two allowed.
-      if (kmOf(mine) + km > TRIP_KM) return 0;
+      if (kmOf(mine) + km > s.trip) return 0;
       if (key === 'd200' && copy >= MAX_200 - twoHundredsOf(mine)) return 0;
       return base + (isLimited(mine) && km <= LIMIT_KM ? 10 : 0);
     }
@@ -244,7 +251,7 @@ function keepValue(s: GrState, i: number, card: Card, level: BotLevel, counts: C
       // Holding its safety too: the hazard can be answered with it.
       if (me.hand.some((c) => routeKey(c) === SAFETY_FOR[h])) v = Math.min(v, 6);
       // Hard: most of its hazards gone, it will hardly be needed.
-      if (level === 'hard') v *= 0.2 + (0.8 * counts[h]) / DECK_COUNTS[h];
+      if (level === 'hard') v *= 0.2 + (0.8 * counts[h]) / s.counts[h];
       return v;
     }
   }
@@ -280,7 +287,7 @@ function bestMove(s: GrState, i: number, level: BotLevel): GrAction {
   const km = kmOf(mine);
   const find = (pred: (o: Option) => boolean) => opts.find(pred) ?? null;
 
-  const finish = find((o) => cardType(o.key) === 'distance' && km + KM[o.key as DistanceKey] === TRIP_KM);
+  const finish = find((o) => cardType(o.key) === 'distance' && km + KM[o.key as DistanceKey] === s.trip);
   if (finish) return playMove(finish);
 
   const top = topKey(mine.battle);
@@ -292,11 +299,11 @@ function bestMove(s: GrState, i: number, level: BotLevel): GrAction {
     const go = find((o) => o.key === 'go');
     if (go) return playMove(go);
   }
-  if (isLimited(mine) && me.hand.some((c) => bigFit(mine, c))) {
+  if (isLimited(mine) && me.hand.some((c) => bigFit(s, mine, c))) {
     const end = find((o) => o.key === 'unlimited');
     if (end) return playMove(end);
   }
-  const safety = unstick(mine, me.hand, opts);
+  const safety = unstick(s, mine, me.hand, opts);
   if (safety) return playMove(safety);
 
   return (
@@ -307,10 +314,41 @@ function bestMove(s: GrState, i: number, level: BotLevel): GrAction {
   );
 }
 
+/**
+ * Our side just reached a short trip: stretch it to FULL_TRIP_KM? Failing costs
+ * the trip bonus and gives every rival 200, so normal and hard only go when it
+ * looks safe: rolling, enough turns left, distance in hand toward the rest, and
+ * no rival that could get there first.
+ */
+export function wantsExtension(s: GrState, i: number, level: BotLevel, random: Random): boolean {
+  if (level === 'easy') return random() < EASY_EXTEND;
+  const me = s.players[i];
+  const mine = s.teams[me.team];
+  const km = kmOf(mine);
+  const left = FULL_TRIP_KM - km;
+  if (!isRolling(mine)) return false;
+  // Turns our side still gets from the draw pile.
+  const turns = (s.deck.length / s.players.length) * mine.seats.length;
+  const max200 = MAX_200 - twoHundredsOf(mine);
+  const distances = me.hand.filter((c) => {
+    const key = routeKey(c);
+    if (cardType(key) !== 'distance') return false;
+    if (isLimited(mine) && !me.hand.some((x) => routeKey(x) === 'unlimited') && KM[key as DistanceKey] > LIMIT_KM) return false;
+    return key !== 'd200' || max200 > 0;
+  });
+  const inHand = distances.reduce((sum, c) => sum + kmOfCard(c), 0);
+  const rivalGap = Math.min(...s.teams.filter((t) => t !== mine).map((t) => km - kmOf(t)));
+  if (level === 'hard') {
+    return turns >= 4 && rivalGap >= 100 && (canComplete(left, distances, max200) || inHand >= left * 0.6);
+  }
+  return turns >= 5 && rivalGap >= 150 && inHand >= left / 2;
+}
+
 export function botAction(s: GrState, seat: SeatId, level: BotLevel, random: Random): GrAction {
   const i = indexOf(s, seat);
   // Every level answers an attack with a coup fourré when it can.
   if (s.phase === 'counter') return canCoup(s, i) ? { type: 'coup' } : { type: 'pass' };
+  if (s.phase === 'extension') return wantsExtension(s, i, level, random) ? { type: 'extend' } : { type: 'stop' };
   if (s.phase !== 'play') return { type: 'next' };
   if (level === 'easy' && random() < EASY_RANDOM) return randomMove(s, i, random);
   return bestMove(s, i, level);

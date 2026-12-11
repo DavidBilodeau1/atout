@@ -12,7 +12,7 @@ import { Txt } from '@/components/ui/Txt';
 import { haptic, play } from '@/feedback';
 import { useT, type T } from '@/i18n';
 import type { TableProps } from '@/games/types';
-import { Arrive, flyIn, usePlace, useSpot } from '@/games/shared/fly';
+import { Arrive, FlyIn, LAND_MS, usePlace, useSpot } from '@/games/shared/fly';
 import { BackFan, Hand } from '@/games/shared/hand';
 import { CARD_GAP, tableLayout, type Rect, type SeatSpec } from '@/games/shared/layout';
 import { ChoiceSheet, GameOver, type Choice } from '@/games/shared/sheets';
@@ -309,6 +309,7 @@ function Pile({
           key={top.id}
           from={fresh ? place(PLAYED) : null}
           exitTo={stealing && aim ? place(pileSpot(aim.seat)) : null}
+          leaving={{ card: top, width }}
           spin={6}
           style={StyleSheet.absoluteFill}
         >
@@ -528,7 +529,13 @@ function Middle({
           const fresh = !!before && !before.has(c.id);
           const taken = !!aim && aim.target === 'middle' && c.rank === aim.card.rank;
           return (
-            <Arrive key={c.id} from={fresh ? (dropped === c.id ? place(PLAYED) : deck) : null} exitTo={taken ? thief : null} spin={dropped === c.id ? 8 : -10}>
+            <Arrive
+              key={c.id}
+              from={fresh ? (dropped === c.id ? place(PLAYED) : deck) : null}
+              exitTo={taken ? thief : null}
+              leaving={{ card: c, width: cardW }}
+              spin={dropped === c.id ? 8 : -10}
+            >
               <PlayingCard card={c} width={cardW} glow={taken || (threatened && hasRank(view, you, c.rank)) ? 'gold' : null} />
             </Arrive>
           );
@@ -547,19 +554,17 @@ function Middle({
         {view.played && (
           <Animated.View
             key={view.played.card.id}
-            entering={view.played.seat === you ? FadeIn.delay(300).duration(160) : fromSeat(place(view.played.seat))}
+            entering={view.played.seat === you ? FadeIn.delay(LAND_MS).duration(160) : place(view.played.seat) ? undefined : FadeIn.duration(200)}
             exiting={FadeOut.duration(140)}
           >
-            <PlayingCard card={view.played.card} width={playedW} glow={targetTone(aim?.target)} />
+            <FlyIn from={view.played.seat === you ? null : place(view.played.seat)} spin={-8}>
+              <PlayingCard card={view.played.card} width={playedW} glow={targetTone(aim?.target)} />
+            </FlyIn>
           </Animated.View>
         )}
       </View>
     </View>
   );
-}
-
-function fromSeat(p: { x: number; y: number } | null) {
-  return p ? flyIn(p.x, p.y, -8) : FadeIn.duration(200);
 }
 
 /** Whether you hold a card of this rank (to light up what you could take). */

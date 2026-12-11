@@ -12,7 +12,7 @@ import { Txt } from '@/components/ui/Txt';
 import { haptic, play } from '@/feedback';
 import { useT, type T, type TKey } from '@/i18n';
 import type { TableProps } from '@/games/types';
-import { usePlace } from '@/games/shared/fly';
+import { LAND_MS, usePlace } from '@/games/shared/fly';
 import { BackFan, Hand } from '@/games/shared/hand';
 import { tableLayout, type Rect, type SeatSpec } from '@/games/shared/layout';
 import { ChoiceSheet, GameOver, RoundSheet } from '@/games/shared/sheets';
@@ -538,7 +538,7 @@ function Middle({
           emblem={top ? dcEmblem(top, t) : null}
           layoutKey={layoutKey}
           under={changed && prevTop ? { card: prevTop, emblem: dcEmblem(prevTop, t) } : null}
-          arrive={changed ? (playedBy && playedBy !== you ? { from: place(playedBy) } : { from: null, delay: playedBy === you ? 260 : 0 }) : null}
+          arrive={changed ? (playedBy && playedBy !== you ? { from: place(playedBy) } : { from: null, delay: playedBy === you ? LAND_MS : 0 }) : null}
         >
           {asked && (
             <Animated.View key={`${top?.id}${asked}`} entering={ZoomIn.springify()} style={styles.asked}>

@@ -4,7 +4,7 @@ import { CardBack } from '@/components/cards/CardBack';
 import { FlipCard } from '@/components/cards/FlipCard';
 import { CARD_RATIO, type Emblem, type Tone } from '@/components/cards/PlayingCard';
 import { haptic } from '@/feedback';
-import { Arrive, usePlace } from './fly';
+import { Arrive, FLIP_DELAY, usePlace } from './fly';
 import type { Point } from './positions';
 
 /** How far a playable card rises, and a picked one. */
@@ -63,7 +63,13 @@ export function Hand<C extends Card>({
         const up = isPicked ? PICKED : (playable && can) || lift?.(card) ? LIFT : 0;
         const exit = typeof exitTo === 'function' ? exitTo(card) : exitTo;
         return (
-          <Arrive key={card.id} from={fresh ? deck : null} exitTo={exit} style={{ marginLeft: i ? step - width : 0, zIndex: i }}>
+          <Arrive
+            key={card.id}
+            from={fresh ? deck : null}
+            exitTo={exit}
+            leaving={{ card, width, emblem: emblem?.(card) }}
+            style={{ marginLeft: i ? step - width : 0, zIndex: i }}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={label(card)}
@@ -75,7 +81,7 @@ export function Hand<C extends Card>({
               }}
               style={{ transform: [{ translateY: -up }], opacity: playable && !can ? 0.55 : 1 }}
             >
-              <FlipCard card={card} width={width} emblem={emblem?.(card)} glow={glow?.(card) ?? null} reveal={fresh} delay={150} />
+              <FlipCard card={card} width={width} emblem={emblem?.(card)} glow={glow?.(card) ?? null} reveal={fresh} delay={FLIP_DELAY} />
             </Pressable>
           </Arrive>
         );

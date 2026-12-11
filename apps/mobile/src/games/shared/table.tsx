@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Avatar as AvatarData, Card, SeatId, SeatMeta } from '@atout/engine';
@@ -20,7 +20,7 @@ import { useT, type T } from '@/i18n';
 import type { Timer } from '@/room/store';
 import { usePalette, type Accent, type Palette } from '@/theme/surface';
 import { color, radius, space } from '@/theme/tokens';
-import { flyIn } from './fly';
+import { FlightLayer, FlyIn } from './fly';
 import { SEAT_HEAD, SEAT_HEAD_GAP, SEAT_PAD, type Rect } from './layout';
 import { PositionsContext, createPositions, measureCenter, usePositions, type Point, type ViewRef } from './positions';
 
@@ -107,7 +107,7 @@ export function TableShell({
     <PositionsContext.Provider value={positions}>
       <View style={[styles.root, { paddingTop: insets.top + space.xs }]}>
         <TopBar title={title} subtitle={subtitle} t={t} onLeave={() => setConfirmLeave(true)} reconnecting={reconnecting} />
-        {children}
+        <FlightLayer>{children}</FlightLayer>
         {flash && <Flash id={flash.id} tint={flash.tint} />}
         <Emotes emotes={emotes} />
         <Confetti burst={confetti ?? 0} />
@@ -418,13 +418,15 @@ export function DiscardPile({
 }) {
   const tp = usePalette().table;
   const { ref, measure } = useMeasured('discard', [layoutKey]);
-  const entering = arrive?.from ? flyIn(arrive.from.x, arrive.from.y, -14) : FadeIn.delay(arrive?.delay ?? 0).duration(180);
+  const entering = arrive?.from ? undefined : FadeIn.delay(arrive?.delay ?? 0).duration(180);
   return (
     <View ref={ref} onLayout={measure} style={[styles.pile, pileBox(size)]}>
       {under && card && <PlayingCard card={under.card} width={size} emblem={under.emblem} style={{ position: 'absolute', transform: [{ rotate: '-5deg' }] }} />}
       {card ? (
         <Animated.View key={card.id} entering={entering}>
-          <PlayingCard card={card} width={size} emblem={emblem} style={{ transform: [{ rotate: '4deg' }] }} />
+          <FlyIn from={arrive?.from ?? null} spin={-14}>
+            <PlayingCard card={card} width={size} emblem={emblem} style={{ transform: [{ rotate: '4deg' }] }} />
+          </FlyIn>
         </Animated.View>
       ) : (
         <View style={[styles.emptyPile, { width: size, height: size * CARD_RATIO, borderColor: tp.emptyPile }]} />
@@ -484,6 +486,25 @@ export function TableMessage({ banner, status }: { banner: Banner | null; status
         </Animated.View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A pulsing ring around a place a picked card can go: gold for your own
+ * area, coral for an opponent, white for the discard pile.
+ */
+export function TargetRing({ color: ring, radius: r, inset = -4 }: { color: string; radius: number; inset?: number }) {
+  const o = useSharedValue(1);
+  useEffect(() => {
+    o.set(withRepeat(withSequence(withTiming(0.5, { duration: 650 }), withTiming(1, { duration: 650 })), -1));
+  }, [o]);
+  const style = useAnimatedStyle(() => ({ opacity: o.get() }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      entering={FadeIn.duration(160)}
+      style={[{ position: 'absolute', borderWidth: 2.5, left: inset, top: inset, right: inset, bottom: inset, borderColor: ring, borderRadius: r }, style]}
+    />
   );
 }
 

@@ -6,8 +6,8 @@ import { FlipCard } from '@/components/cards/FlipCard';
 import { CARD_RATIO, type Tone } from '@/components/cards/PlayingCard';
 import { useT } from '@/i18n';
 import { emblemFor, playerCards, type Player, type Slot } from './model';
-import { flyIn, flyOut } from '@/games/shared/fly';
-import { usePositions, type Point } from '@/games/shared/positions';
+import { FLIP_DELAY, FlyIn, Leaves, usePlace } from '@/games/shared/fly';
+import type { Point } from '@/games/shared/positions';
 
 const GLOW: Partial<Record<Slot, Tone>> = { held: 'gold', duplicate: 'coral' };
 
@@ -37,7 +37,7 @@ export const CardRow = memo(function CardRow({
   gap?: number;
 }) {
   const t = useT();
-  const pos = usePositions();
+  const spot = usePlace();
   const cards = playerCards(player);
   const n = cards.length;
   const h = width * CARD_RATIO;
@@ -46,7 +46,7 @@ export const CardRow = memo(function CardRow({
   const cols = grid ? Math.max(fit, Math.ceil(n / rows)) : n;
   const natural = grid ? gridGap : width * 0.1;
   const gap = cols > 1 ? Math.min(natural, (maxWidth - cols * width) / (cols - 1)) : 0;
-  const discard = pos.discard.get();
+  const discard = spot('discard');
   const place = (i: number) =>
     grid
       ? { position: 'absolute' as const, left: (i % cols) * (width + gap), top: Math.floor(i / cols) * (h + gridGap), zIndex: i }
@@ -60,23 +60,32 @@ export const CardRow = memo(function CardRow({
         let origin: Point | null = null;
         let fromDeck = false;
         if (fresh) {
-          const seatPos = from ? pos.seats[from] : undefined;
-          origin = seatPos ?? pos.deck.get();
+          const seatPos = from ? spot(from) : null;
+          origin = seatPos ?? spot('deck');
           fromDeck = !seatPos;
         }
-        const entering = origin && (origin.x || origin.y) ? flyIn(origin.x, origin.y, fromDeck ? -14 : 8) : undefined;
-        const exiting = slot === 'held' || !(discard.x || discard.y) ? FadeOut.duration(160) : flyOut(discard.x, discard.y);
+
+        const leavesTo = slot === 'held' ? null : discard;
         return (
-          <Animated.View key={card.id} entering={entering} exiting={exiting} layout={LinearTransition.springify().damping(20).stiffness(220)} style={place(i)}>
-            <FlipCard
-              card={card}
-              width={width}
-              emblem={emblemFor(card, t)}
-              glow={GLOW[slot] ?? null}
-              muted={muted && slot !== 'duplicate'}
-              reveal={fresh && fromDeck}
-              delay={150}
-            />
+          <Animated.View
+            key={card.id}
+            exiting={leavesTo ? undefined : FadeOut.duration(160)}
+            layout={LinearTransition.springify().damping(20).stiffness(220)}
+            style={place(i)}
+          >
+            <Leaves card={card} width={width} emblem={emblemFor(card, t)} to={leavesTo}>
+              <FlyIn from={origin} spin={fromDeck ? -14 : 8}>
+                <FlipCard
+                  card={card}
+                  width={width}
+                  emblem={emblemFor(card, t)}
+                  glow={GLOW[slot] ?? null}
+                  muted={muted && slot !== 'duplicate'}
+                  reveal={fresh && fromDeck}
+                  delay={FLIP_DELAY}
+                />
+              </FlyIn>
+            </Leaves>
           </Animated.View>
         );
       })}

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { BotLevel, Random, SeatId, Step } from '@atout/engine';
 import { pick, runAction, runStart, seededRandom } from '@atout/engine';
 import { grandeRoute as game } from './index';
-import { kmOf, twoHundredsOf } from './rules';
+import { deckSize, kmOf, twoHundredsOf } from './rules';
 import type { GrAction, GrEvent, GrState, TargetChoice } from './types';
-import { DECK_SIZE, MAX_200, TRIP_KM } from './types';
+import { FULL_TRIP_KM, MAX_200 } from './types';
 
 /** A game that takes more actions than this is stuck. */
 const MAX_ACTIONS = 20_000;
@@ -43,11 +43,19 @@ function secretsFor(s: GrState, viewer: SeatId | null): Set<string> {
 
 function checkState(s: GrState) {
   const ids = allCards(s);
-  assert(ids.length === DECK_SIZE && new Set(ids).size === DECK_SIZE, 'every card exists exactly once');
+  const size = deckSize(s.counts);
+  assert(ids.length === size && new Set(ids).size === size, 'every card exists exactly once');
+  assert(s.trip === s.baseTrip || (s.trip === FULL_TRIP_KM && s.extension !== null), 'the trip is the table’s, or 1000 km after an allonge');
   for (const t of s.teams) {
-    assert(kmOf(t) <= TRIP_KM, 'never past 1000 km');
+    assert(kmOf(t) <= s.trip, 'never past the trip');
     assert(twoHundredsOf(t) <= MAX_200, 'at most two 200s per side');
   }
+  if (s.phase === 'extension') {
+    const d = s.decision!;
+    assert(s.turn === null && d !== null && s.counter === null, 'no turn while deciding on an allonge');
+    assert(s.extension === null && s.trip < FULL_TRIP_KM && kmOf(s.teams[d.team]) === s.trip, 'the deciding side is at the short trip');
+    assert(s.players[d.player].team === d.team, 'the decider plays for that side');
+  } else assert(s.decision === null, 'a decision only in its phase');
   if (s.phase === 'play') {
     assert(s.turn !== null && s.counter === null, 'a turn during play');
     assert(s.players[s.turn!].hand.length > 0, 'the player on turn has a card');
@@ -102,6 +110,8 @@ function playGame(seed: number, levels: BotLevel[], opts: Options = {}) {
   let actions = 0;
   let hands = 1;
   let coups = 0;
+  let extends_ = 0;
+  let stalls = 0;
   while (!game.isOver(state)) {
     const awaiting = game.awaiting(state);
     assert(awaiting.length > 0, 'someone must be awaited');
@@ -115,13 +125,15 @@ function playGame(seed: number, levels: BotLevel[], opts: Options = {}) {
     for (const st of r.steps) {
       if (st.event.type === 'handStart') hands++;
       if (st.event.type === 'coup') coups++;
+      if (st.event.type === 'extend') extends_++;
+      if (st.event.type === 'stalled') stalls++;
     }
     state = r.state;
     if (checks) checkState(state);
     if (opts.secrecy) checkSecrecy(state, r.steps);
     if (++actions > MAX_ACTIONS) throw new Error('game did not end');
   }
-  return { state, actions, hands, coups };
+  return { state, actions, hands, coups, extends: extends_, stalls };
 }
 
 /** The game ended by the rules: a single leader at or above the target (or any best side with target 0). */
@@ -144,6 +156,8 @@ describe('bot simulations', () => {
   it('plays full games of 2–6 bots, teams on and off, without breaking a rule or leaking a card', () => {
     let longest = 0;
     let coups = 0;
+    let extensions = 0;
+    let stalls = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const n = 2 + (seed % 5);
       const table = Array.from({ length: n }, (_, k) => LEVELS[(seed + k) % 3]);
@@ -152,10 +166,13 @@ describe('bot simulations', () => {
       const r = playGame(seed, table, { secrecy: true, teams: seed % 2 === 0, target, timeouts: 0.3 });
       longest = Math.max(longest, r.actions);
       coups += r.coups;
+      extensions += r.extends;
+      stalls += r.stalls;
       checkEnd(r.state);
     }
-    console.log(`longest game: ${longest} actions, ${coups} coups fourrés`);
+    console.log(`longest game: ${longest} actions, ${coups} coups fourrés, ${extensions} allonges, ${stalls} stalled hands`);
     expect(coups).toBeGreaterThan(0);
+    expect(extensions).toBeGreaterThan(0);
   }, 120_000);
 
   it('plays many more games, every table size, both modes and every target', () => {
@@ -182,22 +199,26 @@ describe('bot simulations', () => {
     const pairs: [BotLevel, BotLevel][] = [
       ['hard', 'easy'],
       ['normal', 'easy'],
+      ['hard', 'normal'],
     ];
     const results: Record<string, Record<BotLevel, number>> = {};
     for (const levels of pairs) {
       // Points over many single hands: steadier than counting wins.
       const points = { easy: 0, normal: 0, hard: 0 };
-      for (let seed = 1; seed <= 100; seed++) {
-        // Swap seats so each level plays first as often.
-        const table = seed % 2 ? levels : ([levels[1], levels[0]] as BotLevel[]);
-        const end = playGame(30_000 + seed, table, { target: 0, checks: false }).state;
-        end.teams.forEach((t, k) => (points[table[k]] += t.total));
+      for (let seed = 1; seed <= 80; seed++) {
+        // Each deal is played twice, seats swapped, so the cards favour neither level.
+        for (const table of [levels, [levels[1], levels[0]] as BotLevel[]]) {
+          const end = playGame(30_000 + seed, table, { target: 0, checks: false }).state;
+          end.teams.forEach((t, k) => (points[table[k]] += t.total));
+        }
       }
       results[levels.join(' vs ')] = points;
     }
-    console.log('points by level (100 single hands per pair):', results);
+    console.log('points by level (80 deals played from both seats, per pair):', results);
     expect(results['hard vs easy'].hard).toBeGreaterThan(results['hard vs easy'].easy * 1.15);
     expect(results['normal vs easy'].normal).toBeGreaterThan(results['normal vs easy'].easy * 1.15);
+    // Hard (allonges included) is no worse than normal.
+    expect(results['hard vs normal'].hard).toBeGreaterThanOrEqual(results['hard vs normal'].normal);
   }, 120_000);
 
   it('reports pacing for balance (turns, points and trips per hand)', () => {
@@ -206,18 +227,25 @@ describe('bot simulations', () => {
       [3, false],
       [4, true],
       [4, false],
+      [5, false],
       [6, true],
       [6, false],
     ] as const) {
       let turns = 0;
       let best = 0;
       let trips = 0;
+      let reached = 0;
+      let extensions = 0;
+      let stalls = 0;
       let animMs = 0;
-      const HANDS = 20;
+      const HANDS = 60;
+      let trip = 0;
       for (let seed = 1; seed <= HANDS; seed++) {
         const random = seededRandom(50_000 + seed);
         const seats = Array.from({ length: n }, (_, k) => `s${k}`);
         let state = runStart(game, game.setup(seats, { target: 0, teams }, random), random).state;
+        trip = state.baseTrip;
+        let got = false;
         while (!game.isOver(state)) {
           const seat = game.awaiting(state)[0];
           const action = game.bot(state, seat, 'normal', random);
@@ -226,13 +254,20 @@ describe('bot simulations', () => {
           for (const st of r.steps) {
             animMs += game.eventDuration!(st.event);
             if (st.event.type === 'trip') trips++;
+            if (st.event.type === 'extend') extensions++;
+            if (st.event.type === 'stalled') stalls++;
+            // Reaching the table's trip counts, even when an allonge then fails.
+            if (st.event.type === 'trip' || st.event.type === 'extend') got = true;
             if (st.event.type === 'handEnd') best += Math.max(...st.event.scores.map((sc) => sc.score.total));
           }
           state = r.state;
         }
+        if (got) reached++;
       }
       console.log(
-        `${n} normal bots${teams ? ' in teams' : ''}: ${(turns / HANDS).toFixed(0)} turns/hand, ${((100 * trips) / HANDS).toFixed(0)}% trips completed, ` +
+        `${n} normal bots${teams ? ' in teams' : ''} (${trip} km): ${(turns / HANDS).toFixed(0)} turns/hand, ` +
+          `${((100 * reached) / HANDS).toFixed(0)}% reach the trip, ${((100 * trips) / HANDS).toFixed(0)}% trips completed, ` +
+          `${extensions} allonges, ${stalls} stalled, ` +
           `best side ${(best / HANDS).toFixed(0)} pts/hand (~${(5000 / (best / HANDS)).toFixed(0)} hands to 5000), ` +
           // Bots think 1.4–2.4 s before each action, on top of the animations.
           `~${((animMs + turns * 1900) / HANDS / 60_000).toFixed(1)} min/hand with bots`,

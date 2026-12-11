@@ -8,7 +8,9 @@ import {
   counterSeats,
   coup,
   createState,
+  deckSize,
   discard,
+  extend,
   indexOf,
   isLimited,
   isRolling,
@@ -19,12 +21,13 @@ import {
   playError,
   sortHand,
   startHand,
+  stop,
   teamsActive,
   topOf,
   twoHundredsOf,
 } from './rules';
 import type { GrAction, GrConfig, GrEvent, GrState, GrTeam, GrTeamView, GrView, TargetChoice } from './types';
-import { COUNTER_MS, DEFAULT_TARGET, GAME_ID, HAND_SUMMARY_MS, TARGET_OPTIONS } from './types';
+import { COUNTER_MS, DEFAULT_TARGET, EXTENSION_MS, GAME_ID, HAND_SUMMARY_MS, TARGET_OPTIONS } from './types';
 
 export * from './types';
 export {
@@ -33,8 +36,10 @@ export {
   HAZARD_FOR,
   attackError,
   canCoup,
+  canProgress,
   cardType,
   counterSafety,
+  deckSize,
   hasSafety,
   isLimited,
   isRolling,
@@ -45,10 +50,12 @@ export {
   routeKey,
   scoreSide,
   sortHand,
+  tableRules,
   teamsActive,
   topKey,
   twoHundredsOf,
 } from './rules';
+export type { TableRules } from './rules';
 
 function teamView(t: GrTeam): GrTeamView {
   return {
@@ -84,7 +91,8 @@ function cardError(s: GrState, i: number, a: Record<string, unknown>): string | 
 }
 
 /**
- * "La Grande Route": be the first side to drive exactly 1000 km. Distance cards
+ * "La Grande Route": be the first side to drive exactly the trip (1000 km, or
+ * 700 / 600 km on some tables, which an allonge may stretch to 1000). Distance cards
  * need a green light; hazards (accident, out of fuel, flat tyre, red light,
  * speed limit) stop the other sides until they play the remedy. Safeties
  * protect from a hazard for the whole hand, and played right after that hazard
@@ -114,6 +122,8 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
         return s.players.filter((p) => !s.ready.includes(p.seat)).map((p) => p.seat);
       case 'counter':
         return counterSeats(s);
+      case 'extension':
+        return s.decision ? [s.players[s.decision.player].seat] : [];
       case 'play':
         return s.turn === null ? [] : [s.players[s.turn].seat];
       default:
@@ -135,6 +145,9 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
         return canCoup(s, i) ? null : 'no_safety';
       case 'pass':
         return s.phase === 'counter' && counterSeats(s).includes(seat) ? null : 'not_now';
+      case 'extend':
+      case 'stop':
+        return s.phase === 'extension' && s.decision?.player === i ? null : 'not_now';
       case 'next':
         return s.phase === 'handEnd' && !s.ready.includes(seat) ? null : 'not_now';
       default:
@@ -153,6 +166,10 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
         return coup(s, i, ctx);
       case 'pass':
         return counterPass(s, seat, ctx);
+      case 'extend':
+        return extend(s, ctx);
+      case 'stop':
+        return stop(s, ctx);
       case 'next':
         return markReady(s, seat, ctx);
     }
@@ -162,16 +179,22 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
     const i = viewer === null ? -1 : indexOf(s, viewer);
     const me = i >= 0 ? s.players[i] : null;
     const c = s.counter;
+    const d = s.decision;
     return {
       config: s.config,
       target: s.target,
+      trip: s.trip,
+      baseTrip: s.baseTrip,
+      deckSize: deckSize(s.counts),
+      extension: s.extension,
+      decision: d ? { team: d.team, seat: s.players[d.player].seat, canExtend: i === d.player } : null,
       teams: teamsActive(s.config, s.players.length),
       sides: s.teams.map(teamView),
       players: s.players.map((p) => ({ seat: p.seat, team: p.team, cards: p.hand.length })),
       hand: me ? sortHand(me.hand) : [],
       mySide: me ? me.team : null,
       playable: me && s.phase === 'play' && s.turn === i ? legalPlays(s, i) : [],
-      blocked: me && (s.phase === 'play' || s.phase === 'counter') ? blockedPlays(s, i) : [],
+      blocked: me && (s.phase === 'play' || s.phase === 'counter' || s.phase === 'extension') ? blockedPlays(s, i) : [],
       deckCount: s.deck.length,
       discardTop: topOf(s.discard),
       discardCount: s.discard.length,
@@ -192,10 +215,12 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
 
   bot: botAction,
 
-  // In the pause after an attack, a human who doesn't answer lets it pass (the bot would answer for them).
-  timeoutAction: (s) => (s.phase === 'counter' ? { type: 'pass' } : null),
+  // In the pause after an attack, a human who doesn't answer lets it pass (the bot would answer for them);
+  // one who doesn't call the allonge stops at the short trip.
+  timeoutAction: (s) => (s.phase === 'counter' ? { type: 'pass' } : s.phase === 'extension' ? { type: 'stop' } : null),
 
-  timeLimit: (s) => (s.phase === 'counter' ? COUNTER_MS : s.phase === 'handEnd' ? HAND_SUMMARY_MS : null),
+  timeLimit: (s) =>
+    s.phase === 'counter' ? COUNTER_MS : s.phase === 'extension' ? EXTENSION_MS : s.phase === 'handEnd' ? HAND_SUMMARY_MS : null,
 
   // Dealing six cards to up to six players stays short; attacks and coups long enough to follow.
   eventDuration(e) {
@@ -220,6 +245,10 @@ export const grandeRoute: GameDefinition<GrState, GrAction, GrEvent, GrView, GrC
         return 500;
       case 'deckOut':
         return 1200;
+      case 'extend':
+        return 1600;
+      case 'stalled':
+        return 1600;
       case 'trip':
         return 1500;
       case 'handEnd':

@@ -1,14 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { Card, Rank, Suit as SuitName } from '@atout/engine';
 import { RANKS, isRedSuit } from '@atout/engine';
 import type { rm } from '@atout/games';
+import { CardBack } from '@/components/cards/CardBack';
 import { PlayingCard } from '@/components/cards/PlayingCard';
 import { Suit } from '@/components/cards/Suit';
 import { Icon } from '@/components/ui/Icon';
 import { Txt } from '@/components/ui/Txt';
 import type { T, TKey } from '@/i18n';
 import { usePalette } from '@/theme/surface';
-import { color, radius, space } from '@/theme/tokens';
+import { color, day, font, radius, space } from '@/theme/tokens';
 
 /**
  * How a mission is written: short chips for the table ("3 pareilles",
@@ -175,6 +176,167 @@ export function MissionCard({ mission, t, width }: { mission: rm.Mission; t: T; 
   );
 }
 
+/** One requirement, as short as it gets, for the mission card on the table. */
+function TicketLine({ req, t, size }: { req: rm.Req; t: T; size: number }) {
+  const set = req.kind === 'set';
+  const sub = size * 0.82;
+  let main: React.ReactNode;
+  let second: React.ReactNode = null;
+  if (set) {
+    main = req.rank ? t('rm.req.setRank', { n: req.size, r: req.rank }) : t('rm.req.set', { n: req.size });
+  } else if (req.from) {
+    const ranks = fixedRanks(req.from, req.length);
+    const s = req.suit as SuitName;
+    main = (
+      <Txt variant="label" size={size} style={{ color: suitInk(s) }}>
+        {ranks[0]}
+        <Txt variant="label" size={size} style={{ color: color.inkSoft }}>
+          {' → '}
+        </Txt>
+        {ranks[ranks.length - 1]}
+      </Txt>
+    );
+    second = <Suit suit={s} size={sub + 1} color={suitInk(s)} />;
+  } else {
+    main = t('rm.req.run', { n: req.length });
+    second =
+      req.suit === 'same' || req.suit === 'any' ? (
+        <Txt variant="caption" size={sub} style={{ color: color.inkSoft }} numberOfLines={1}>
+          {t(req.suit === 'same' ? 'rm.req.runSameShort' : 'rm.req.runAnyShort')}
+        </Txt>
+      ) : (
+        <Suit suit={req.suit} size={sub + 1} color={suitInk(req.suit)} />
+      );
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: size * 0.3 }}>
+      <View style={{ width: 2.5, borderRadius: 2, backgroundColor: set ? day.skyLip : day.mintLip }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {typeof main === 'string' ? (
+          <Txt variant="label" size={size} style={{ color: color.ink, lineHeight: size * 1.2 }} numberOfLines={2}>
+            {main}
+          </Txt>
+        ) : (
+          main
+        )}
+        {second}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The mission as a card on the table. Face down (`mission` null) until its
+ * owner lays it; tiny cards only show the target. `help` adds a little "?"
+ * (tap it to read the whole mission); `done` a check once it is laid.
+ */
+export function MissionTicket({ mission, width, t, help, done }: { mission: rm.Mission | null; width: number; t: T; help?: boolean; done?: boolean }) {
+  const h = width * 1.4;
+  const r = width * 0.11;
+  const badge = Math.max(12, Math.min(18, width * 0.3));
+  const corner = done ? (
+    <View
+      style={[
+        styles.ticketBadge,
+        { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: day.mint, right: -badge * 0.3, bottom: -badge * 0.3 },
+      ]}
+    >
+      <Icon name="check" size={badge * 0.62} color={day.mintInk} strokeWidth={3} />
+    </View>
+  ) : null;
+  if (!mission) {
+    const disc = width * 0.52;
+    return (
+      <View style={{ width, height: h }}>
+        <CardBack width={width} />
+        <View style={[StyleSheet.absoluteFill, styles.center]}>
+          <View
+            style={[
+              styles.center,
+              { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: color.backDeep, borderWidth: 1, borderColor: color.gold },
+            ]}
+          >
+            <Icon name="target" size={disc * 0.66} color={color.gold} strokeWidth={2.2} />
+          </View>
+        </View>
+      </View>
+    );
+  }
+  const prime = !!mission.prime;
+  if (width < 44) {
+    return (
+      <View
+        style={[
+          styles.ticket,
+          styles.center,
+          { width, height: h, borderRadius: r, backgroundColor: prime ? day.goldTint : color.ivory, borderColor: day.goldLip },
+        ]}
+      >
+        <Icon name={prime ? 'wild' : 'target'} size={width * 0.62} color={day.goldInk} strokeWidth={2.2} />
+        {corner}
+      </View>
+    );
+  }
+  const size = Math.max(8.5, Math.min(12.5, width * 0.175));
+  return (
+    <View style={[styles.ticket, { width, height: h, borderRadius: r, backgroundColor: prime ? day.goldTint : color.ivory, borderColor: day.goldLip }]}>
+      <View style={[styles.ticketBand, { backgroundColor: day.gold, borderTopLeftRadius: r - 1, borderTopRightRadius: r - 1, paddingVertical: width * 0.03 }]}>
+        <Txt variant="label" size={size * 0.74} style={{ color: day.goldInk, letterSpacing: 0.6 }} numberOfLines={1}>
+          {t('rm.ticket').toUpperCase()}
+        </Txt>
+      </View>
+      {prime ? (
+        <View style={[styles.center, { flex: 1, padding: width * 0.06 }]}>
+          <Txt variant="label" size={size} align="center" style={{ color: day.goldInk }}>
+            {t('rm.req.prime')}
+          </Txt>
+        </View>
+      ) : (
+        <View style={{ flex: 1, justifyContent: 'center', gap: width * 0.07, paddingHorizontal: width * 0.07, paddingVertical: width * 0.04 }}>
+          {mission.reqs.map((req, k) => (
+            <TicketLine key={k} req={req} t={t} size={size * (mission.reqs.length === 1 ? 1.15 : mission.reqs.length === 2 ? 0.95 : 0.85)} />
+          ))}
+        </View>
+      )}
+      {help && (
+        <View
+          style={[
+            styles.ticketBadge,
+            { width: badge, height: badge, borderRadius: badge / 2, backgroundColor: day.ink, right: -badge * 0.3, top: -badge * 0.3 },
+          ]}
+        >
+          <Txt variant="label" size={badge * 0.66} style={{ color: day.paper, lineHeight: badge * 0.9 }}>
+            ?
+          </Txt>
+        </View>
+      )}
+      {corner}
+    </View>
+  );
+}
+
+/**
+ * A small card laid in a group: rank and suit big in the top-left corner, so
+ * they still read when the next card covers the rest. A wild shows the rank
+ * it stands for on a gold tag.
+ */
+export function MeldCard({ card, width: w, stands }: { card: Card; width: number; stands?: string | null }) {
+  const ink = card.kind === 'standard' ? suitInk(card.suit) : color.goldDeep;
+  const rank = card.kind === 'standard' ? card.rank : '★';
+  const size = w * (rank === '10' ? 0.34 : 0.4);
+  return (
+    <View style={[styles.meldCard, { width: w, height: w * 1.4, borderRadius: w * 0.12, paddingLeft: w * 0.07, paddingTop: w * 0.05 }]}>
+      <Text style={[styles.meldRank, { fontSize: size, lineHeight: size * 1.05, color: ink, letterSpacing: rank === '10' ? -w * 0.03 : 0 }]}>{rank}</Text>
+      {card.kind === 'standard' && <Suit suit={card.suit} size={w * 0.3} color={ink} />}
+      {stands ? (
+        <View style={[styles.meldTag, { marginTop: w * 0.05, paddingHorizontal: w * 0.05, borderRadius: w * 0.1, minWidth: w * 0.36 }]}>
+          <Text style={[styles.meldRank, { fontSize: w * 0.26, lineHeight: w * 0.32, color: day.goldInk }]}>{stands}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** A real card of a mission's example, for the rules page. */
 export function MissionExample({ cards }: { cards: Card[] }) {
   return (
@@ -231,6 +393,49 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 4,
     paddingTop: 4,
+  },
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meldCard: {
+    backgroundColor: color.ivory,
+    borderWidth: 1,
+    borderColor: color.ivoryEdge,
+    alignItems: 'flex-start',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  meldRank: {
+    fontFamily: font.displayBold,
+    includeFontPadding: false,
+  },
+  meldTag: {
+    backgroundColor: day.gold,
+    alignItems: 'center',
+  },
+  ticket: {
+    borderWidth: 1.5,
+    overflow: 'visible',
+  },
+  ticketBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  ticketGlyph: {
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  ticketBadge: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   ghost: {
     borderWidth: 1.5,

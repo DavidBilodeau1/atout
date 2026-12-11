@@ -5,6 +5,7 @@ const SECTIONS: RuleSection[] = [
   { title: 'rm.rules.goal', body: 'rm.rules.goalText', cards: [] },
   { title: 'rm.rules.deal', body: 'rm.rules.dealText', cards: [] },
   { title: 'rm.rules.turn', body: 'rm.rules.turnText', cards: [] },
+  { title: 'rm.rules.sort', body: 'rm.rules.sortText', cards: [] },
   { title: 'rm.rules.wild', body: 'rm.rules.wildText', cards: [rc('2', 'clubs'), rjoker()] },
   {
     title: 'rm.rules.combos',

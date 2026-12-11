@@ -22,6 +22,8 @@ import {
   DECK_COUNTS,
   DELAYED_POINTS,
   DISTANCES,
+  EXTENSION_POINTS,
+  FULL_TRIP_KM,
   HAND_SIZE,
   HAZARDS,
   KM,
@@ -35,15 +37,51 @@ import {
   SAFETY_POINTS,
   SHUTOUT_POINTS,
   TEAM_SIZES,
-  TRIP_KM,
   TRIP_POINTS,
 } from './types';
 
 type Ctx = GameContext<GrEvent>;
 
-/** The 106 cards, unshuffled. Ids look like "B:d25.0"; each card's `bonus` is its RouteKey. */
-export function newDeck(): Card[] {
-  return buildDeck({ ranks: [], bonus: (Object.keys(DECK_COUNTS) as RouteKey[]).map((bonus) => ({ bonus, count: DECK_COUNTS[bonus] })) });
+/**
+ * The cards of a table's deck (the classic 106 by default), unshuffled. Ids look
+ * like "B:d25.0"; each card's `bonus` is its RouteKey. A smaller make-up just has
+ * fewer copies: "B:accident.0" is the same card in every deck.
+ */
+export function newDeck(counts: Record<RouteKey, number> = DECK_COUNTS): Card[] {
+  return buildDeck({ ranks: [], bonus: (Object.keys(counts) as RouteKey[]).map((bonus) => ({ bonus, count: counts[bonus] })) });
+}
+
+export function deckSize(counts: Record<RouteKey, number>): number {
+  return Object.values(counts).reduce((a, b) => a + b, 0);
+}
+
+export interface TableRules {
+  /** Each hand's trip, km. */
+  trip: number;
+  counts: Record<RouteKey, number>;
+}
+
+/** The classic make-up with `fewer` copies of each hazard taken out (at least one of each left). */
+function fewerHazards(fewer: number): Record<RouteKey, number> {
+  const counts = { ...DECK_COUNTS };
+  for (const h of HAZARDS) counts[h] = Math.max(1, counts[h] - fewer);
+  return counts;
+}
+
+/**
+ * Trip and deck for a table: the official rules where they say something, our
+ * own adjustment where they don't.
+ * - Official: teams at 4 play 1000 km with the full deck; teams at 6 play 700 km
+ *   with the full deck; 2 or 3 players play 700 km with one fewer of each hazard
+ *   (13 hazards). On a 700 km trip, the side that gets there may call an allonge.
+ * - Ours (the rules have no "everyone for themselves" with 4 to 6, and with that
+ *   many rivals the hazards rarely let a trip end): 4 players play 700 km, 5 and
+ *   6 players 600 km, all with two fewer of each hazard, one at least (8 hazards).
+ */
+export function tableRules(players: number, teams: boolean): TableRules {
+  if (teams) return { trip: players === 4 ? FULL_TRIP_KM : 700, counts: { ...DECK_COUNTS } };
+  if (players <= 3) return { trip: 700, counts: fewerHazards(1) };
+  return { trip: players === 4 ? 700 : 600, counts: fewerHazards(2) };
 }
 
 export function routeKey(card: Card): RouteKey {
@@ -138,11 +176,18 @@ export function teamsActive(config: GrConfig, players: number): boolean {
 
 export function createState(seats: SeatId[], config: GrConfig, random: Random): GrState {
   const n = seats.length;
+  const teams = teamsActive(config, n);
   // With teams, partners sit across the table: seat k plays with seat k + n/2.
-  const sides = teamsActive(config, n) ? n / 2 : n;
+  const sides = teams ? n / 2 : n;
+  const rules = tableRules(n, teams);
   return {
     config,
     target: config.target,
+    counts: rules.counts,
+    baseTrip: rules.trip,
+    trip: rules.trip,
+    extension: null,
+    decision: null,
     teams: Array.from({ length: sides }, (_, id) => ({
       id,
       seats: seats.filter((_, k) => k % sides === id),
@@ -154,7 +199,7 @@ export function createState(seats: SeatId[], config: GrConfig, random: Random): 
       handScore: null,
     })),
     players: seats.map((seat, k) => ({ seat, hand: [], team: k % sides })),
-    deck: shuffle(newDeck(), random),
+    deck: shuffle(newDeck(rules.counts), random),
     discard: [],
     handNo: 0,
     dealer: randomInt(random, n),
@@ -188,12 +233,50 @@ function drawCard(s: GrState, i: number, source: DrawSource, ctx: Ctx): Card | n
 }
 
 /**
+ * Could side `t` ever add distance again, using only the cards it may still get:
+ * its players' hands and the draw pile? It must get rolling (fix the hazard on
+ * its battle pile with the remedy or the safety, then a green light unless it
+ * has the emergency vehicle), then hold a distance card that fits. Hazards still
+ * to come only make it harder, so a "no" is certain.
+ */
+export function canProgress(s: GrState, t: GrTeam): boolean {
+  const avail = new Set<RouteKey>();
+  for (const p of s.players) if (p.team === t.id) for (const c of p.hand) avail.add(routeKey(c));
+  for (const c of s.deck) avail.add(routeKey(c));
+  const has = (k: RouteKey) => avail.has(k);
+  const priority = hasSafety(t, 'priority') || has('priority');
+  const go = has('go') || priority;
+  let canRoll = isRolling(t);
+  if (!canRoll) {
+    const top = topKey(t.battle);
+    if (top === 'stop' || !isHazardKey(top)) canRoll = go;
+    else {
+      // The safety sends the hazard away, uncovering what was under it (a green light, usually).
+      const under = t.battle.length > 1 ? routeKey(t.battle[t.battle.length - 2]) : null;
+      canRoll = (has(SAFETY_FOR[top]) && (under === 'go' || go)) || (has(REMEDY_FOR[top]) && go);
+    }
+  }
+  if (!canRoll) return false;
+  const limited = topKey(t.speed) === 'limit' && !priority && !has('unlimited');
+  const km = kmOf(t);
+  return DISTANCES.some(
+    (d) => has(d) && km + KM[d] <= s.trip && (d !== 'd200' || twoHundredsOf(t) < MAX_200) && (!limited || KM[d] <= LIMIT_KM),
+  );
+}
+
+/**
  * Starts the turn of player `i`: they draw a card if any are left. Once the draw
  * pile is out, a player with an empty hand passes; when every hand is empty the
- * hand is over.
+ * hand is over. If no side can ever add distance again, the hand is over at once.
  */
 function beginTurn(s: GrState, i: number, ctx: Ctx) {
   const n = s.players.length;
+  const cardsLeft = s.deck.length > 0 || s.players.some((p) => p.hand.length > 0);
+  if (cardsLeft && !s.teams.some((t) => canProgress(s, t))) {
+    s.turn = null;
+    ctx.emit({ type: 'stalled' });
+    return endHand(s, ctx);
+  }
   for (let k = 0; k < n; k++) {
     const j = (i + k) % n;
     if (s.deck.length > 0) {
@@ -224,7 +307,18 @@ export function startHand(s: GrState, ctx: Ctx) {
   for (const p of s.players) p.hand = [];
   for (const t of s.teams) Object.assign(t, { battle: [], speed: [], distance: [], safeties: [], handScore: null });
   s.handNo++;
-  Object.assign(s, { phase: 'play', ready: [], turn: null, counter: null, deckOut: false, finished: null, winners: [] });
+  Object.assign(s, {
+    phase: 'play',
+    ready: [],
+    turn: null,
+    counter: null,
+    deckOut: false,
+    finished: null,
+    winners: [],
+    trip: s.baseTrip,
+    extension: null,
+    decision: null,
+  });
   ctx.emit({ type: 'handStart', hand: s.handNo, dealer: s.players[s.dealer].seat });
   // One card at a time around the table, starting at the dealer's left, who then plays first.
   for (let k = 0; k < HAND_SIZE; k++) {
@@ -257,10 +351,10 @@ function remedyError(t: GrTeam, key: RemedyKey): string | null {
   return isHazardKey(top) && REMEDY_FOR[top] === key ? null : 'nothing_to_fix';
 }
 
-/** Why side `t` may not play distance `key`, or null. */
-function distanceError(t: GrTeam, key: DistanceKey): string | null {
+/** Why side `t` may not play distance `key` on a trip of `trip` km, or null. */
+function distanceError(t: GrTeam, key: DistanceKey, trip: number): string | null {
   if (!isRolling(t)) return 'not_rolling';
-  if (kmOf(t) + KM[key] > TRIP_KM) return 'too_far';
+  if (kmOf(t) + KM[key] > trip) return 'too_far';
   if (key === 'd200' && twoHundredsOf(t) >= MAX_200) return 'max_200';
   if (isLimited(t) && KM[key] > LIMIT_KM) return 'speed_limit';
   return null;
@@ -279,7 +373,7 @@ export function playError(s: GrState, i: number, card: Card, target: number | nu
   const t = s.teams[own];
   switch (type) {
     case 'distance':
-      return distanceError(t, key as DistanceKey);
+      return distanceError(t, key as DistanceKey, s.trip);
     case 'remedy':
       return remedyError(t, key as RemedyKey);
     default:
@@ -355,10 +449,14 @@ export function play(s: GrState, i: number, id: string, target: number | null, c
     case 'distance':
       t.distance.push(card);
       ctx.emit({ type: 'play', seat: p.seat, card, team: t.id });
-      if (kmOf(t) === TRIP_KM) {
-        s.finished = t.id;
-        ctx.emit({ type: 'trip', team: t.id });
-        return endHand(s, ctx);
+      if (kmOf(t) === s.trip) {
+        // A short trip (no allonge yet): the player decides whether to stretch it.
+        if (s.trip < FULL_TRIP_KM) {
+          s.phase = 'extension';
+          s.decision = { team: t.id, player: i };
+          return;
+        }
+        return completeTrip(s, t.id, ctx);
       }
       return beginTurn(s, nextPlayer(s, i), ctx);
     case 'remedy':
@@ -383,6 +481,31 @@ export function play(s: GrState, i: number, id: string, target: number | null, c
       return;
     }
   }
+}
+
+function completeTrip(s: GrState, team: number, ctx: Ctx) {
+  s.finished = team;
+  ctx.emit({ type: 'trip', team });
+  endHand(s, ctx);
+}
+
+/** The deciding player calls an allonge: every side now drives to FULL_TRIP_KM, and play goes on. */
+export function extend(s: GrState, ctx: Ctx) {
+  const d = s.decision!;
+  s.decision = null;
+  s.phase = 'play';
+  s.trip = FULL_TRIP_KM;
+  s.extension = d.team;
+  ctx.emit({ type: 'extend', seat: s.players[d.player].seat, team: d.team });
+  beginTurn(s, nextPlayer(s, d.player), ctx);
+}
+
+/** The deciding player stops at the short trip: their side completes it. */
+export function stop(s: GrState, ctx: Ctx) {
+  const d = s.decision!;
+  s.decision = null;
+  s.phase = 'play';
+  completeTrip(s, d.team, ctx);
 }
 
 export function discard(s: GrState, i: number, id: string, ctx: Ctx) {
@@ -450,6 +573,8 @@ export function counterPass(s: GrState, seat: SeatId, ctx: Ctx) {
 export function scoreSide(s: GrState, t: GrTeam): HandScore {
   const count = t.safeties.length;
   const won = s.finished === t.id;
+  // An allonge pays its caller if they complete the full trip, else every other side.
+  const extended = s.extension !== null && (s.extension === t.id ? s.finished === t.id : s.finished !== s.extension);
   const score: HandScore = {
     km: kmOf(t),
     safeties: count * SAFETY_POINTS,
@@ -459,9 +584,11 @@ export function scoreSide(s: GrState, t: GrTeam): HandScore {
     delayed: won && s.deckOut ? DELAYED_POINTS : 0,
     safeTrip: won && twoHundredsOf(t) === 0 ? SAFE_TRIP_POINTS : 0,
     shutout: won && s.teams.every((o) => o === t || kmOf(o) === 0) ? SHUTOUT_POINTS : 0,
+    extension: extended ? EXTENSION_POINTS : 0,
     total: 0,
   };
-  score.total = score.km + score.safeties + score.allSafeties + score.coups + score.trip + score.delayed + score.safeTrip + score.shutout;
+  score.total =
+    score.km + score.safeties + score.allSafeties + score.coups + score.trip + score.delayed + score.safeTrip + score.shutout + score.extension;
   return score;
 }
 
@@ -472,6 +599,7 @@ export function scoreSide(s: GrState, t: GrTeam): HandScore {
 function endHand(s: GrState, ctx: Ctx) {
   s.turn = null;
   s.counter = null;
+  s.decision = null;
   for (const t of s.teams) {
     t.handScore = scoreSide(s, t);
     t.total += t.handScore.total;

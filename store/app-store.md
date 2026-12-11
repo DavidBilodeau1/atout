@@ -206,7 +206,9 @@ Routing de Cloudflare, gratuit), et le build 2 est en revue bêta pour le groupe
 « Amis » (lien public : https://testflight.apple.com/join/9fuWVhjs, actif après l'approbation).
 
 1. **À la main dans App Store Connect** : la confidentialité de l'app (« Aucune donnée
-   collectée ») et le statut de commerçant dans l'UE (non-commerçant pour la 1.0).
+   collectée »). Le statut de non-commerçant dans l'UE est déclaré (10 décembre 2026) ; pour
+   la 1.1 avec l'achat intégré, passer Atout en commerçant (App Compliance → Digital
+   Services Act).
 2. **Build** : archiver puis téléverser avec `xcodebuild -exportArchive` (méthode
    app-store-connect, équipe XU5C3PMXMP) **avec le compte Apple connecté dans Xcode** : la clé
    d'API n'a pas le droit de signer dans le nuage. Ne jamais effacer `ios/build` (il contient

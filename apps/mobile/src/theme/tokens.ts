@@ -171,6 +171,8 @@ export const spring = {
   snappy: { damping: 22, stiffness: 320, mass: 0.7 },
   /** Cards landing on the table: a touch of weight. */
   card: { damping: 18, stiffness: 190, mass: 0.9 },
+  /** Cards travelling across the table: the same soft landing as the home fan, slower for the longer trips. */
+  flight: { damping: 14, stiffness: 70, mass: 1 },
   /** Celebrations only. */
   bouncy: { damping: 10, stiffness: 180, mass: 0.8 },
 } as const;

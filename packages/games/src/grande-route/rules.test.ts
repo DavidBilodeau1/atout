@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@atout/engine';
 import { runAction, runStart, seededRandom } from '@atout/engine';
-import { canComplete } from './bot';
+import { canComplete, wantsExtension } from './bot';
 import { grandeRoute as game } from './index';
-import { cardType, createState, legalPlays, newDeck, routeKey, scoreSide, sortHand } from './rules';
+import { canProgress, cardType, createState, deckSize, legalPlays, newDeck, routeKey, scoreSide, sortHand, tableRules } from './rules';
 import type { GrAction, GrEvent, GrState, HandScore, RouteKey, TargetChoice } from './types';
-import { COUNTER_MS, DECK_COUNTS, DECK_SIZE, HAND_SUMMARY_MS } from './types';
+import { COUNTER_MS, DECK_COUNTS, DECK_SIZE, EXTENSION_MS, FULL_TRIP_KM, HAND_SUMMARY_MS, HAZARDS } from './types';
 
 const SEATS = ['a', 'b', 'c'];
 const TEAM_SEATS = ['s0', 's1', 's2', 's3'];
@@ -13,10 +13,18 @@ const TEAM_SEATS = ['s0', 's1', 's2', 's3'];
 /**
  * A started hand. The first seat deals, so the second plays first and has
  * already drawn: with SEATS, "b" (side 1) is on turn, then "c" (side 2), then "a" (side 0).
+ * The table's deck is kept, but the trip is 1000 km unless `trip` says otherwise
+ * (pass null for the table's own trip).
  */
-function rigged({ seats = SEATS, teams = false, target = 5000 }: { seats?: string[]; teams?: boolean; target?: TargetChoice } = {}) {
+function rigged({
+  seats = SEATS,
+  teams = false,
+  target = 5000,
+  trip = FULL_TRIP_KM,
+}: { seats?: string[]; teams?: boolean; target?: TargetChoice; trip?: number | null } = {}) {
   const state = createState(seats, { target, teams }, seededRandom(1));
   state.dealer = 0;
+  if (trip !== null) state.baseTrip = state.trip = trip;
   const r = runStart(game, state, seededRandom(2));
   return { state: r.state, events: r.steps.map((s) => s.event) };
 }
@@ -98,7 +106,7 @@ const playKey = (s: GrState, seat: string, key: RouteKey, target?: number) => ac
 const discardKey = (s: GrState, seat: string, key: RouteKey) => act(s, seat, { type: 'discard', card: cardId(s, seat, key) });
 const playErr = (s: GrState, seat: string, key: RouteKey, target?: number) => game.validate(s, seat, playAction(s, seat, key, target));
 
-const NO_SCORE: HandScore = { km: 0, safeties: 0, allSafeties: 0, coups: 0, trip: 0, delayed: 0, safeTrip: 0, shutout: 0, total: 0 };
+const NO_SCORE: HandScore = { km: 0, safeties: 0, allSafeties: 0, coups: 0, trip: 0, delayed: 0, safeTrip: 0, shutout: 0, extension: 0, total: 0 };
 
 describe('deck and cards', () => {
   it('has the 106 cards of the classic make-up, as bonus cards keyed by route', () => {
@@ -144,7 +152,7 @@ describe('sides and deal', () => {
     expect(draws.slice(0, 18).every((e) => e.source === 'deal')).toBe(true);
     expect(draws[18]).toMatchObject({ seat: 'b', source: 'turn' });
     expect(state.players.map((p) => p.hand.length)).toEqual([6, 7, 6]);
-    expect(state.deck).toHaveLength(DECK_SIZE - 19);
+    expect(state.deck).toHaveLength(deckSize(state.counts) - 19);
     expect(state.turn).toBe(1);
     expect(state.phase).toBe('play');
     expect(game.awaiting(state)).toEqual(['b']);
@@ -551,6 +559,8 @@ describe('trip and draw pile', () => {
   it('once the draw pile is out, turns start without a draw, empty hands pass, and the hand ends when all are empty', () => {
     const { state: s0 } = rigged();
     deal(s0, { b: ['d25'], c: ['d50'] });
+    // Every side rolls, so a distance card in hand keeps the hand going.
+    for (const team of [0, 1, 2]) road(s0, team, { battle: ['go'] });
     emptyDeck(s0, ['d75']);
     const first = discardKey(s0, 'b', 'd25');
     expect(types(first.events)).toEqual(['discard', 'draw', 'deckOut']);
@@ -575,7 +585,18 @@ describe('scoring', () => {
     road(s0, 1, { battle: ['go'], distance: d100s(9), safeties: ['ace', 'tanker', 'proof', 'priority'], coups: ['ace', 'tanker'] });
     emptyDeck(s0);
     const { state: s, events } = playKey(s0, 'b', 'd100');
-    const perfect: HandScore = { km: 1000, safeties: 400, allSafeties: 300, coups: 600, trip: 400, delayed: 300, safeTrip: 300, shutout: 500, total: 3800 };
+    const perfect: HandScore = {
+      km: 1000,
+      safeties: 400,
+      allSafeties: 300,
+      coups: 600,
+      trip: 400,
+      delayed: 300,
+      safeTrip: 300,
+      shutout: 500,
+      extension: 0,
+      total: 3800,
+    };
     expect(s.teams[1].handScore).toEqual(perfect);
     expect(s.teams[1].total).toBe(3800);
     expect(s.teams[0].handScore).toEqual(NO_SCORE);
@@ -645,7 +666,8 @@ describe('end of hand and of game', () => {
     expect(s.teams.every((t) => t.handScore === null && !t.battle.length && !t.distance.length && !t.safeties.length)).toBe(true);
     expect([s.discard.length, s.finished, s.deckOut, s.phase]).toEqual([0, null, false, 'play']);
     const ids = [...s.deck, ...s.players.flatMap((p) => p.hand)].map((c) => c.id);
-    expect(new Set(ids).size).toBe(DECK_SIZE);
+    expect(ids).toHaveLength(deckSize(s.counts));
+    expect(new Set(ids).size).toBe(deckSize(s.counts));
   });
 
   it('ends once a single side reaches the target; standings follow the side totals', () => {
@@ -901,5 +923,271 @@ describe('bots', () => {
       const action = game.bot(s, seat, 'easy', seededRandom(seed * 13));
       expect(game.validate(s, seat, action)).toBeNull();
     }
+  });
+});
+
+describe('trip and deck by table', () => {
+  const hazards = (counts: Record<RouteKey, number>) => HAZARDS.map((h) => counts[h]);
+
+  it('follows the official rules with teams and at 2–3 players, and ours for bigger tables without teams', () => {
+    const cases: [number, boolean, number, number[], number][] = [
+      // players, teams, trip, hazards (accident, empty, flat, limit, stop), deck size
+      [2, false, 700, [2, 2, 2, 3, 4], 101],
+      [3, false, 700, [2, 2, 2, 3, 4], 101],
+      [4, true, 1000, [3, 3, 3, 4, 5], 106],
+      [6, true, 700, [3, 3, 3, 4, 5], 106],
+      [4, false, 700, [1, 1, 1, 2, 3], 96],
+      [5, false, 600, [1, 1, 1, 2, 3], 96],
+      [6, false, 600, [1, 1, 1, 2, 3], 96],
+    ];
+    for (const [players, teams, trip, hz, size] of cases) {
+      const r = tableRules(players, teams);
+      expect([players, teams, r.trip, hazards(r.counts), deckSize(r.counts)]).toEqual([players, teams, trip, hz, size]);
+      // Everything but the hazards is the classic make-up.
+      for (const k of Object.keys(DECK_COUNTS) as RouteKey[]) if (cardType(k) !== 'hazard') expect(r.counts[k]).toBe(DECK_COUNTS[k]);
+    }
+    // The classic make-up itself is untouched.
+    expect(hazards(DECK_COUNTS)).toEqual([3, 3, 3, 4, 5]);
+  });
+
+  it('builds the table’s deck from the same cards: fewer copies, same ids', () => {
+    const classic = new Set(newDeck().map((c) => c.id));
+    const small = newDeck(tableRules(5, false).counts);
+    expect(small).toHaveLength(96);
+    expect(small.every((c) => classic.has(c.id))).toBe(true);
+    expect(small.filter((c) => routeKey(c) === 'accident').map((c) => c.id)).toEqual(['B:accident.0']);
+  });
+
+  it('starts each table with its own trip and deck', () => {
+    const three = runStart(game, game.setup(SEATS, game.defaultConfig, seededRandom(1)), seededRandom(1)).state;
+    expect([three.baseTrip, three.trip, deckSize(three.counts)]).toEqual([700, 700, 101]);
+    const ids = [...three.deck, ...three.players.flatMap((p) => p.hand)].map((c) => c.id);
+    expect(new Set(ids).size).toBe(101);
+    const view = game.view(three, 'a');
+    expect([view.trip, view.baseTrip, view.deckSize, view.extension, view.decision]).toEqual([700, 700, 101, null, null]);
+    const teams = game.setup(TEAM_SEATS, { target: 5000, teams: true }, seededRandom(1));
+    expect([teams.trip, deckSize(teams.counts)]).toEqual([1000, 106]);
+  });
+
+  it('a distance card may not go past the hand’s trip', () => {
+    const { state: s } = rigged({ trip: 700 });
+    deal(s, { b: ['d100', 'd25'] });
+    road(s, 1, { battle: ['go'], distance: ['d200', 'd200', ...d100s(2)] });
+    expect(playErr(s, 'b', 'd100')).toBeNull();
+    road(s, 1, { distance: ['d200', 'd200', ...d100s(2), 'd75'] });
+    expect(playErr(s, 'b', 'd100')).toBe('too_far');
+    expect(playErr(s, 'b', 'd25')).toBeNull();
+  });
+});
+
+describe('allonge', () => {
+  /** "b" (side 1) is at 600 of a 700 km trip and plays a 100; side 0 drove 25 km. */
+  function reach700() {
+    const { state: s0 } = rigged({ trip: 700 });
+    deal(s0, { a: ['d100', 'd25'], b: ['d100', 'd50'], c: ['d75'] });
+    road(s0, 0, { battle: ['go'], distance: ['d25'] });
+    road(s0, 1, { battle: ['go'], distance: d100s(6) });
+    return playKey(s0, 'b', 'd100');
+  }
+
+  it('reaching a short trip pauses the hand: only the player who got there decides', () => {
+    const { state: s, events } = reach700();
+    expect(types(events)).toEqual(['play']);
+    expect(s.phase).toBe('extension');
+    expect(s.turn).toBeNull();
+    expect(game.awaiting(s)).toEqual(['b']);
+    expect(game.timeLimit!(s, 'b')).toBe(EXTENSION_MS);
+    expect(game.timeoutAction!(s, 'b')).toEqual({ type: 'stop' });
+    expect(game.view(s, 'b').decision).toEqual({ team: 1, seat: 'b', canExtend: true });
+    for (const viewer of ['a', 'c', null]) expect(game.view(s, viewer).decision).toEqual({ team: 1, seat: 'b', canExtend: false });
+    for (const type of ['extend', 'stop']) {
+      expect(game.validate(s, 'a', { type })).toBe('not_now');
+      expect(game.validate(s, 'b', { type })).toBeNull();
+    }
+    expect(game.validate(s, 'b', { type: 'discard', card: cardId(s, 'b', 'd50') })).toBe('not_your_turn');
+    expect(game.validate(s, 'c', { type: 'discard', card: cardId(s, 'c', 'd75') })).toBe('not_your_turn');
+  });
+
+  it('stopping completes the trip with the usual bonuses', () => {
+    const { state: s, events } = act(reach700().state, 'b', { type: 'stop' });
+    expect(types(events)).toEqual(['trip', 'handEnd']);
+    expect(s.finished).toBe(1);
+    expect(s.teams[1].handScore).toEqual({ ...NO_SCORE, km: 700, trip: 400, safeTrip: 300, total: 1400 });
+    expect(s.teams[0].handScore).toEqual({ ...NO_SCORE, km: 25, total: 25 });
+    expect(s.decision).toBeNull();
+  });
+
+  it('an allonge stretches the trip to 1000 km for every side, and play goes on', () => {
+    const { state: s, events } = act(reach700().state, 'b', { type: 'extend' });
+    expect(types(events)).toEqual(['extend', 'draw']);
+    expect(events[0]).toEqual({ type: 'extend', seat: 'b', team: 1 });
+    expect([s.phase, s.turn, s.trip, s.baseTrip, s.extension, s.decision]).toEqual(['play', 2, 1000, 700, 1, null]);
+    const view = game.view(s, 'a');
+    expect([view.trip, view.extension, view.decision]).toEqual([1000, 1, null]);
+  });
+
+  it('pays its caller 200 when they complete 1000 km; no second allonge', () => {
+    let s = act(reach700().state, 'b', { type: 'extend' }).state;
+    // Side 0 gets to 700 km without a new decision: the goal is 1000 now.
+    road(s, 0, { distance: ['d200', 'd200', 'd75', 'd75', 'd50'] });
+    s.turn = 0;
+    s = playKey(s, 'a', 'd100').state;
+    expect([s.phase, s.teams[0].distance.length]).toEqual(['play', 6]);
+    road(s, 1, { distance: [...d100s(7), 'd200', 'd50'] });
+    s.turn = 1;
+    const end = playKey(s, 'b', 'd50');
+    expect(types(end.events)).toEqual(['play', 'trip', 'handEnd']);
+    expect(end.state.teams[1].handScore).toEqual({ ...NO_SCORE, km: 1000, trip: 400, extension: 200, total: 1600 });
+    expect(end.state.teams[0].handScore!.extension).toBe(0);
+    expect(end.state.teams[2].handScore!.extension).toBe(0);
+  });
+
+  it('pays every other side 200 when someone else gets to 1000 first', () => {
+    const s = act(reach700().state, 'b', { type: 'extend' }).state;
+    road(s, 0, { distance: ['d200', 'd200', ...d100s(3), 'd75', 'd75', 'd50'] });
+    s.turn = 0;
+    const end = playKey(s, 'a', 'd100');
+    expect(end.state.finished).toBe(0);
+    expect(end.state.teams.map((t) => [t.handScore!.trip, t.handScore!.extension])).toEqual([
+      [400, 200],
+      [0, 0],
+      [0, 200],
+    ]);
+  });
+
+  /** After b's allonge, the hand runs out: c discards the last card in hand. */
+  function runOut() {
+    const s = act(reach700().state, 'b', { type: 'extend' }).state;
+    for (const p of s.players) p.hand = [];
+    player(s, 'c').hand = [take(s, 'd75')];
+    emptyDeck(s);
+    s.turn = 2;
+    return discardKey(s, 'c', 'd75');
+  }
+
+  it('pays every other side 200 when the hand ends without anyone completing it', () => {
+    const end = runOut();
+    expect(types(end.events)).toEqual(['discard', 'handEnd']);
+    expect(end.state.teams.map((t) => t.handScore!.extension)).toEqual([200, 0, 200]);
+  });
+
+  it('a timeout stops; bots decide by the odds', () => {
+    const { state: s } = reach700();
+    expect(game.timeoutAction!(s, 'b')).toEqual({ type: 'stop' });
+    const i = 1;
+    // Rolling, plenty of cards to draw, distance in hand, rivals far behind: go.
+    deal(s, { b: ['d200', 'd100', 'd50'] });
+    for (const level of ['normal', 'hard'] as const) expect(wantsExtension(s, i, level, seededRandom(1))).toBe(true);
+    // A rival close behind: stop.
+    road(s, 2, { distance: ['d200', 'd200', 'd75', 'd75', 'd50', 'd50'] });
+    for (const level of ['normal', 'hard'] as const) expect(wantsExtension(s, i, level, seededRandom(1))).toBe(false);
+    road(s, 2, { distance: [] });
+    // Almost nothing left to draw: stop.
+    s.discard.push(...s.deck.splice(0, s.deck.length - 3));
+    for (const level of ['normal', 'hard'] as const) expect(wantsExtension(s, i, level, seededRandom(1))).toBe(false);
+    for (const level of ['easy', 'normal', 'hard'] as const) {
+      const action = game.bot(s, 'b', level, seededRandom(5));
+      expect(['extend', 'stop']).toContain(action.type);
+      expect(game.validate(s, 'b', action)).toBeNull();
+    }
+  });
+
+  it('a 1000 km table never offers an allonge', () => {
+    const { state: s0 } = rigged({ seats: TEAM_SEATS, teams: true, trip: null });
+    expect(s0.trip).toBe(1000);
+    deal(s0, { s1: ['d100'] });
+    road(s0, 1, { battle: ['go'], distance: d100s(6) });
+    expect(playKey(s0, 's1', 'd100').state.phase).toBe('play');
+    road(s0, 1, { distance: d100s(9) });
+    expect(types(playKey(s0, 's1', 'd100').events)).toEqual(['play', 'trip', 'handEnd']);
+  });
+
+  it('the next hand starts again at the table’s trip, without an allonge', () => {
+    let s = runOut().state;
+    for (const seat of SEATS) s = act(s, seat, { type: 'next' }).state;
+    expect([s.handNo, s.trip, s.baseTrip, s.extension, s.decision]).toEqual([2, 700, 700, null, null]);
+  });
+
+  it('paces the new moments', () => {
+    expect(game.eventDuration!({ type: 'extend', seat: 'a', team: 0 })).toBe(1600);
+    expect(game.eventDuration!({ type: 'stalled' })).toBe(1600);
+  });
+});
+
+describe('stalled hands', () => {
+  /**
+   * Nobody holds a green light: side 0 (a) is under an accident it can't repair,
+   * sides 1 and 2 never got rolling. "b" is on turn and discards; `setup` tweaks it first.
+   */
+  function stuck(setup: (s: GrState) => void = () => {}, keep: RouteKey[] = []) {
+    const { state: s0 } = rigged();
+    deal(s0, { a: ['d100'], b: ['stop', 'd25'], c: ['accident', 'ace'] });
+    road(s0, 0, { battle: ['go', 'accident'] });
+    setup(s0);
+    emptyDeck(s0, keep);
+    return discardKey(s0, 'b', 'd25');
+  }
+
+  it('ends the hand as soon as no side can ever drive again; safeties still in hand count nothing', () => {
+    const { state: s, events } = stuck();
+    expect(types(events)).toEqual(['discard', 'stalled', 'handEnd']);
+    expect([s.phase, s.finished, s.turn]).toEqual(['handEnd', null, null]);
+    expect(s.teams.map((t) => t.handScore)).toEqual([NO_SCORE, NO_SCORE, NO_SCORE]);
+  });
+
+  it('goes on while the draw pile still holds what a side needs', () => {
+    const { state: s, events } = stuck(() => {}, ['repair', 'go']);
+    expect(types(events)).toEqual(['discard', 'draw']);
+    expect([s.phase, s.turn]).toEqual(['play', 2]);
+  });
+
+  it('goes on while a side holds the emergency vehicle (it rolls and lifts the speed limit)', () => {
+    const { state: s, events } = stuck((s) => {
+      player(s, 'a').hand = [take(s, 'priority'), take(s, 'd100')];
+      road(s, 0, { battle: [], speed: ['limit'] });
+    });
+    expect(types(events)).toEqual(['discard']);
+    expect([s.phase, s.turn]).toEqual(['play', 2]);
+  });
+
+  it('goes on while a held safety clears the hazard over a green light', () => {
+    const { events } = stuck((s) => {
+      player(s, 'a').hand = [take(s, 'ace'), take(s, 'd25')];
+      player(s, 'c').hand = [take(s, 'accident')];
+    });
+    expect(types(events)).toEqual(['discard']);
+  });
+
+  it('stalls when the only distance cards left are too long or too fast', () => {
+    // Rolling, but under a speed limit nobody can lift, with a 100 in hand.
+    const limited = stuck((s) => road(s, 0, { battle: ['go'], speed: ['limit'] }));
+    expect(types(limited.events)).toEqual(['discard', 'stalled', 'handEnd']);
+    // Rolling, at 950 km, with a 100 in hand.
+    const far = stuck((s) => road(s, 0, { battle: ['go'], distance: ['d200', ...d100s(7), 'd50'] }));
+    expect(types(far.events)).toEqual(['discard', 'stalled', 'handEnd']);
+    expect(far.state.teams[0].handScore).toEqual({ ...NO_SCORE, km: 950, total: 950 });
+  });
+
+  it('knows who can still drive', () => {
+    const { state: s } = rigged();
+    deal(s, { a: ['d100', 'spare'] });
+    // A fresh hand with a full draw pile: everyone.
+    expect(s.teams.map((t) => canProgress(s, t))).toEqual([true, true, true]);
+    emptyDeck(s);
+    // A flat tyre: the spare wheel, then a green light is still needed.
+    road(s, 0, { battle: ['go', 'flat'] });
+    expect(canProgress(s, s.teams[0])).toBe(false);
+    player(s, 'a').hand.push(take(s, 'go'));
+    expect(canProgress(s, s.teams[0])).toBe(true);
+    // A red light: a green light alone does it.
+    road(s, 0, { battle: ['go', 'stop'] });
+    expect(canProgress(s, s.teams[0])).toBe(true);
+  });
+
+  it('counts a partner’s cards for the shared road', () => {
+    const { state: s } = rigged({ seats: TEAM_SEATS, teams: true });
+    deal(s, { s0: ['go'], s2: ['d50'] });
+    emptyDeck(s);
+    expect(s.teams.map((t) => canProgress(s, t))).toEqual([true, false]);
   });
 });

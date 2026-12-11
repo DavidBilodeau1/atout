@@ -12,7 +12,7 @@ import { Txt } from '@/components/ui/Txt';
 import { haptic, play } from '@/feedback';
 import { useT, type T } from '@/i18n';
 import type { TableProps } from '@/games/types';
-import { flyIn, usePlace, useSpot } from '@/games/shared/fly';
+import { FlyIn, LAND_MS, Leaves, usePlace, useSpot } from '@/games/shared/fly';
 import { Hand } from '@/games/shared/hand';
 import { CARD_GAP, tableLayout, type Rect, type SeatSpec } from '@/games/shared/layout';
 import type { Point } from '@/games/shared/positions';
@@ -241,6 +241,7 @@ function Stock({
   animate,
   width,
   selected,
+  exitTo,
   onPress,
   t,
 }: {
@@ -251,6 +252,8 @@ function Stock({
   animate: boolean;
   width: number;
   selected?: boolean;
+  /** Where the top card flies when you play it. */
+  exitTo?: Point | null;
   onPress?: () => void;
   t: T;
 }) {
@@ -272,7 +275,9 @@ function Stock({
     >
       {count > 1 && <View style={[styles.edge, { width, height: h, borderRadius: width * 0.11, left: 3, top: 3 }]} />}
       {top ? (
-        <FlipCard key={top.id} card={top} width={width} emblem={escEmblem(top, t)} glow={selected ? 'gold' : null} reveal={fresh} />
+        <Leaves key={top.id} card={top} width={width} emblem={escEmblem(top, t)} to={exitTo}>
+          <FlipCard card={top} width={width} emblem={escEmblem(top, t)} glow={selected ? 'gold' : null} reveal={fresh} />
+        </Leaves>
       ) : (
         <View style={[styles.slot, { width, height: h, borderRadius: width * 0.11, borderColor: p.rule }]} />
       )}
@@ -294,6 +299,7 @@ function Discard({
   cards,
   prevCount,
   arrive,
+  exitTo,
   width,
   cascade = 0,
   selected,
@@ -306,6 +312,8 @@ function Discard({
   cards: Card[];
   prevCount: number | undefined;
   arrive: Point | null | 'mine';
+  /** Where the top card flies when you play it. */
+  exitTo?: Point | null;
   width: number;
   /** Show the last few cards stepped down (your own piles). */
   cascade?: number;
@@ -338,15 +346,21 @@ function Discard({
       )}
       {shown.map((c, i) => {
         const last = i === shown.length - 1;
-        const entering = last && grew ? (arrive === 'mine' ? FadeIn.delay(260).duration(160) : arrive ? flyIn(arrive.x, arrive.y, -8) : undefined) : undefined;
+        const fly = last && grew && arrive && arrive !== 'mine' ? arrive : null;
+        const entering = last && grew && !fly ? (arrive === 'mine' ? FadeIn.delay(LAND_MS).duration(160) : undefined) : undefined;
+        const leaves = last && exitTo ? exitTo : null;
         return (
           <Animated.View
             key={c.id}
             entering={entering}
-            exiting={FadeOut.duration(140)}
+            exiting={leaves ? undefined : FadeOut.duration(140)}
             style={{ position: 'absolute', top: cascade ? i * step : 0, transform: [{ translateY: last && selected ? -8 : 0 }] }}
           >
-            <PlayingCard card={c} width={width} emblem={escEmblem(c, t)} glow={last && selected ? 'gold' : last && target ? 'mint' : null} />
+            <Leaves card={c} width={width} emblem={escEmblem(c, t)} to={leaves}>
+              <FlyIn from={fly} spin={-8}>
+                <PlayingCard card={c} width={width} emblem={escEmblem(c, t)} glow={last && selected ? 'gold' : last && target ? 'mint' : null} />
+              </FlyIn>
+            </Leaves>
           </Animated.View>
         );
       })}
@@ -589,7 +603,8 @@ function Build({
   const h = width * CARD_RATIO;
   const grew = prevSize !== undefined && pile.length > prevSize;
   const wildTop = !!top && esc.isWild(top);
-  const entering = grew ? (origin === 'mine' ? FadeIn.delay(260).duration(160) : origin ? flyIn(origin.x, origin.y, -12) : FadeIn.duration(180)) : undefined;
+  const fly = grew && origin && origin !== 'mine' ? origin : null;
+  const entering = grew && !fly ? (origin === 'mine' ? FadeIn.delay(LAND_MS).duration(160) : FadeIn.duration(180)) : undefined;
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <Pressable
@@ -606,7 +621,9 @@ function Build({
         )}
         {top ? (
           <Animated.View key={top.id} entering={entering} exiting={ZoomOut.duration(260)}>
-            <PlayingCard card={top} width={width} emblem={escEmblem(top, t)} glow={target ? 'gold' : null} />
+            <FlyIn from={fly} spin={-12}>
+              <PlayingCard card={top} width={width} emblem={escEmblem(top, t)} glow={target ? 'gold' : null} />
+            </FlyIn>
           </Animated.View>
         ) : (
           <View
@@ -720,6 +737,7 @@ function MyArea({
           animate={!!prevView}
           width={pileW}
           selected={picked?.kind === 'stock'}
+          exitTo={picked?.kind === 'stock' ? exitTo : null}
           onPress={acting && me.stockTop ? () => onPick({ kind: 'stock' }) : undefined}
           t={t}
         />
@@ -732,6 +750,7 @@ function MyArea({
             cards={cards}
             prevCount={prevView ? prev?.discards[k]?.length : undefined}
             arrive="mine"
+            exitTo={picked?.kind === 'discard' && picked.pile === k ? exitTo : null}
             width={pileW}
             cascade={3}
             selected={picked?.kind === 'discard' && picked.pile === k}
